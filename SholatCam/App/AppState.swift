@@ -14,7 +14,14 @@ final class AppState {
     // Theme 60-30-10
     var themeID: AppThemeID {
         didSet {
-            UserDefaults.standard.set(themeID.rawValue, forKey: Self.themeKey)
+            defaults.set(themeID.rawValue, forKey: Self.themeKey)
+        }
+    }
+
+    // Persisted last-used camera aspect ratio (defaults to 1:1 only on first install)
+    var cameraAspectRatio: AspectRatioOption {
+        didSet {
+            defaults.set(cameraAspectRatio.rawValue, forKey: Self.aspectRatioKey)
         }
     }
 
@@ -26,7 +33,7 @@ final class AppState {
     }
 
     var googleDocsID: String {
-        didSet { UserDefaults.standard.set(googleDocsID, forKey: Self.docsKey) }
+        didSet { defaults.set(googleDocsID, forKey: Self.docsKey) }
     }
 
     // Cloud Docs History & Prayer Schedule
@@ -63,31 +70,42 @@ final class AppState {
     private var docsSyncGeneration = 0
     private var manualHistory: PrayerHistoryMap = [:]
 
+    private let defaults: UserDefaults
     private static let themeKey = "sholatcam_ios_theme_v1"
+    static let aspectRatioKey = "sholatcam_ios_camera_aspect_ratio_v1"
     private static let profileKey = "sholatcam_ios_profile_v1"
     private static let docsKey = "sholatcam_ios_docs_id_v1"
     private static let manualHistoryKey = "sholatcam_ios_manual_history_v1"
     private static let isoFormatter = ISO8601DateFormatter()
 
-    init() {
-        if let raw = UserDefaults.standard.string(forKey: Self.themeKey),
+    init(userDefaults: UserDefaults = .standard) {
+        self.defaults = userDefaults
+
+        if let raw = userDefaults.string(forKey: Self.themeKey),
            let savedTheme = AppThemeID(rawValue: raw) {
             self.themeID = savedTheme
         } else {
             self.themeID = .nocturneGold
         }
 
-        if let data = UserDefaults.standard.data(forKey: Self.profileKey),
+        if let rawAspect = userDefaults.string(forKey: Self.aspectRatioKey),
+           let savedAspect = AspectRatioOption(rawValue: rawAspect) {
+            self.cameraAspectRatio = savedAspect
+        } else {
+            self.cameraAspectRatio = .square
+        }
+
+        if let data = userDefaults.data(forKey: Self.profileKey),
            let savedProfile = try? JSONDecoder().decode(StudentProfile.self, from: data) {
             self.profile = savedProfile
         } else {
             self.profile = .default
         }
 
-        let savedDocs = UserDefaults.standard.string(forKey: Self.docsKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let savedDocs = userDefaults.string(forKey: Self.docsKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.googleDocsID = savedDocs.isEmpty ? AppConstants.defaultDocsID : savedDocs
 
-        if let mData = UserDefaults.standard.data(forKey: Self.manualHistoryKey),
+        if let mData = userDefaults.data(forKey: Self.manualHistoryKey),
            let savedManual = try? JSONDecoder().decode(PrayerHistoryMap.self, from: mData) {
             self.manualHistory = savedManual
             self.history = savedManual
@@ -399,13 +417,13 @@ final class AppState {
 
     private func saveProfile() {
         if let encoded = try? JSONEncoder().encode(profile) {
-            UserDefaults.standard.set(encoded, forKey: Self.profileKey)
+            defaults.set(encoded, forKey: Self.profileKey)
         }
     }
 
     private func saveManualHistory() {
         if let encoded = try? JSONEncoder().encode(manualHistory) {
-            UserDefaults.standard.set(encoded, forKey: Self.manualHistoryKey)
+            defaults.set(encoded, forKey: Self.manualHistoryKey)
         }
     }
 }

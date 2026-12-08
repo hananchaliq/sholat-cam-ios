@@ -4,7 +4,6 @@ struct CameraView: View {
     @Environment(AppState.self) private var appState
 
     @State private var camera = CameraController()
-    @State private var aspectRatio: AspectRatioOption = .square
     @State private var clockState: CameraClockState = .default
     @State private var activeTemplateID: String?
     @State private var isCapturing = false
@@ -12,6 +11,7 @@ struct CameraView: View {
     @State private var pinchBaseZoom: CGFloat = 1.0
 
     private var palette: ThemePalette { appState.palette }
+    private var aspectRatio: AspectRatioOption { appState.cameraAspectRatio }
     private let zoomPresets: [CGFloat] = [0.5, 1.0, 1.5, 2.0, 3.0]
     private let nudgeOptions: [Int] = [-5, -1, 1, 5]
 
@@ -235,7 +235,7 @@ struct CameraView: View {
                         Button {
                             Haptics.selection()
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                aspectRatio = opt
+                                appState.cameraAspectRatio = opt
                             }
                         } label: {
                             Text(opt.rawValue)
