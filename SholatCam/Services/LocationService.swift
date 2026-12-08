@@ -160,7 +160,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         )
     }
 
-    static func latLngToTile(latitude: Double, longitude: Double, zoom: Int = 16) -> SatelliteTileCoords {
+    nonisolated static func latLngToTile(latitude: Double, longitude: Double, zoom: Int = 16) -> SatelliteTileCoords {
         let safeLat = latitude.isFinite ? min(85.0511, max(-85.0511, latitude)) : -7.766445
         let safeLng = longitude.isFinite ? min(180.0, max(-180.0, longitude)) : 110.4187
         let n = pow(2.0, Double(zoom))
