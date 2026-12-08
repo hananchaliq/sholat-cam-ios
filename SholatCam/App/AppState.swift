@@ -32,6 +32,7 @@ final class AppState {
     // Cloud Docs History & Prayer Schedule
     var history: PrayerHistoryMap = [:]
     var isSyncingDocs = false
+    var isDeletingDocs = false
     var dailyTimes: DailyPrayerTimes = .fallback
     var selectedDate: String = PrayerDetector.formatDateInput(Date())
     var adzanStatusMessage: String?
@@ -55,9 +56,11 @@ final class AppState {
     // Shared Location
     let locationService = LocationService()
 
-    // Toast
+    // Toast & Sync coordination
     var toast: ToastBannerItem?
     private var toastTask: Task<Void, Never>?
+    private var delayedSyncTask: Task<Void, Never>?
+    private var docsSyncGeneration = 0
     private var manualHistory: PrayerHistoryMap = [:]
 
     private static let themeKey = "sholatcam_ios_theme_v1"
@@ -150,11 +153,14 @@ final class AppState {
 
     func refreshDocsHistory(notify: Bool = false) async {
         guard !isSyncingDocs else { return }
+        let startGeneration = docsSyncGeneration
         isSyncingDocs = true
         defer { isSyncingDocs = false }
 
         do {
             let docsFresh = try await SholatAPIClient.shared.fetchDocsHistory(rawDocID: googleDocsID)
+            // Discard stale response if a local mutation happened while this request was in-flight
+            guard startGeneration == docsSyncGeneration else { return }
             let merged = mergeDocsAndManual(docs: docsFresh, manual: manualHistory)
             history = merged
             batchItems = PrayerDetector.annotateAndSortBatch(batchItems, against: docsFresh)
@@ -178,6 +184,7 @@ final class AppState {
             latitude: loc?.latitude,
             longitude: loc?.longitude
         )
+        guard !Task.isCancelled else { return }
         dailyTimes = fetched
     }
 
@@ -201,7 +208,9 @@ final class AppState {
     }
 
     func togglePrayerRecord(tanggal: String, prayer: PrayerType, waktu: String, checked: Bool) {
-        let key = prayer.canonicalDocsKey.rawValue
+        docsSyncGeneration += 1
+        let canonical = prayer.canonicalDocsKey
+        let key = canonical.rawValue
         var nextManual = manualHistory
         var mDay = nextManual[tanggal] ?? [:]
 
@@ -219,10 +228,8 @@ final class AppState {
             hDay[key] = entry
             Haptics.success()
         } else {
-            mDay.removeValue(forKey: key)
-            mDay.removeValue(forKey: prayer.rawValue)
-            hDay.removeValue(forKey: key)
-            hDay.removeValue(forKey: prayer.rawValue)
+            removePrayerKeys(prayer: prayer, canonical: canonical, from: &mDay)
+            removePrayerKeys(prayer: prayer, canonical: canonical, from: &hDay)
             Haptics.light()
         }
 
@@ -235,6 +242,7 @@ final class AppState {
     }
 
     func recordSubmittedPrayer(tanggal: String, prayer: PrayerType, waktu: String) {
+        docsSyncGeneration += 1
         let key = prayer.canonicalDocsKey.rawValue
         var nextHistory = history
         var day = nextHistory[tanggal] ?? [:]
@@ -246,6 +254,81 @@ final class AppState {
         )
         nextHistory[tanggal] = day
         history = nextHistory
+    }
+
+    func deletePrayerFromDocs(tanggal: String, prayer: PrayerType, waktu: String?) async throws {
+        guard !isDeletingDocs else {
+            throw APIError.serverError("Sedang memproses penghapusan sebelumnya.")
+        }
+        isDeletingDocs = true
+        defer { isDeletingDocs = false }
+
+        let canonical = prayer.canonicalDocsKey
+        let cleanTime = (waktu?.isEmpty == true || waktu == "--:--") ? nil : waktu
+        let tabTitle = try await SholatAPIClient.shared.deleteFromDocs(
+            rawDocID: googleDocsID,
+            tanggal: tanggal,
+            waktu: cleanTime,
+            jenisIbadah: canonical
+        )
+
+        applyLocalDeletion(tanggal: tanggal, prayer: prayer)
+
+        Haptics.success()
+        showToast(.success, "Baris \(tanggal) dihapus dari tab \(tabTitle) & tabel dirapikan")
+
+        delayedSyncTask?.cancel()
+        delayedSyncTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled, let self else { return }
+            if self.isSyncingDocs {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+            guard !Task.isCancelled else { return }
+            await self.refreshDocsHistory(notify: false)
+        }
+    }
+
+    /// Removes a prayer entry symmetrically from local history, manual cache, and batch queue.
+    func applyLocalDeletion(tanggal: String, prayer: PrayerType) {
+        docsSyncGeneration += 1
+        let canonical = prayer.canonicalDocsKey
+
+        var nextHistory = history
+        var hDay = nextHistory[tanggal] ?? [:]
+        removePrayerKeys(prayer: prayer, canonical: canonical, from: &hDay)
+        if hDay.isEmpty { nextHistory.removeValue(forKey: tanggal) } else { nextHistory[tanggal] = hDay }
+        history = nextHistory
+
+        var nextManual = manualHistory
+        var mDay = nextManual[tanggal] ?? [:]
+        removePrayerKeys(prayer: prayer, canonical: canonical, from: &mDay)
+        if mDay.isEmpty { nextManual.removeValue(forKey: tanggal) } else { nextManual[tanggal] = mDay }
+        manualHistory = nextManual
+        saveManualHistory()
+
+        batchItems = batchItems.map { item in
+            guard item.tanggal == tanggal && item.jenisIbadah.canonicalDocsKey == canonical else {
+                return item
+            }
+            var copy = item
+            copy.sent = false
+            copy.alreadySubmitted = false
+            return copy
+        }
+    }
+
+    private func removePrayerKeys(
+        prayer: PrayerType,
+        canonical: PrayerType,
+        from day: inout [String: PrayerHistoryEntry]
+    ) {
+        day.removeValue(forKey: canonical.rawValue)
+        day.removeValue(forKey: prayer.rawValue)
+        if canonical == .dzuhur {
+            day.removeValue(forKey: PrayerType.dzuhur.rawValue)
+            day.removeValue(forKey: PrayerType.shalatJumat.rawValue)
+        }
     }
 
     func handleCameraCaptured(_ photo: CapturedPhoto) {

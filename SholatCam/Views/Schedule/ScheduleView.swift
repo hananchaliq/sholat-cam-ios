@@ -4,8 +4,19 @@ struct ScheduleView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.openURL) private var openURL
 
+    private struct DeleteDocsTarget: Identifiable {
+        let id = UUID()
+        let tanggal: String
+        let readableDate: String
+        let prayer: PrayerType
+        let label: String
+        let tabName: String
+        let waktu: String?
+    }
+
     @State private var showDatePickerSheet = false
     @State private var schedulingAdzan = false
+    @State private var deleteTarget: DeleteDocsTarget?
     @Namespace private var calendarNS
 
     private var palette: ThemePalette { appState.palette }
@@ -36,28 +47,84 @@ struct ScheduleView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                headerRow
-                heroTimepieceCard
-                weekCalendarRibbon
-                wajibSection
-                sunnahSection
-                docsAndAdzanCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 18) {
+                    headerRow
+                    heroTimepieceCard
+                    weekCalendarRibbon
+                    wajibSection
+                        .id("wajib-section")
+                    sunnahSection
+                    docsAndAdzanCard
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 108)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 108)
-        }
-        .refreshable {
-            await appState.refreshDocsHistory(notify: true)
-            await appState.refreshPrayerTimes()
-        }
-        .sheet(isPresented: $showDatePickerSheet) {
-            datePickerSheet
-        }
-        .task(id: appState.selectedDate) {
-            await appState.refreshPrayerTimes(for: appState.selectedDate)
+            .refreshable {
+                await appState.refreshDocsHistory(notify: true)
+                await appState.refreshPrayerTimes()
+            }
+            .sheet(isPresented: $showDatePickerSheet) {
+                datePickerSheet
+            }
+            .alert(
+                "Hapus dari Google Docs?",
+                isPresented: Binding(
+                    get: { deleteTarget != nil },
+                    set: { if !$0 && !appState.isDeletingDocs { deleteTarget = nil } }
+                ),
+                presenting: deleteTarget
+            ) { target in
+                Button("Batal", role: .cancel) {
+                    deleteTarget = nil
+                }
+                Button("Hapus Permanen", role: .destructive) {
+                    let pending = target
+                    deleteTarget = nil
+                    Task {
+                        do {
+                            try await appState.deletePrayerFromDocs(
+                                tanggal: pending.tanggal,
+                                prayer: pending.prayer,
+                                waktu: pending.waktu
+                            )
+                        } catch {
+                            Haptics.error()
+                            appState.showToast(.error, error.localizedDescription)
+                        }
+                    }
+                }
+            } message: { target in
+                let timePart = (target.waktu.map { !$0.isEmpty && $0 != "--:--" } == true) ? " pukul \(target.waktu!)" : ""
+                Text("Baris \(target.label) (\(target.readableDate)\(timePart)) di tab \(target.tabName) beserta fotonya akan dihapus permanen. Nomor urut (1, 2, 3...) & lebar kolom tabel dirapikan otomatis.")
+            }
+            .onAppear {
+                #if DEBUG
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("--preview-scroll-wajib") || args.contains("--preview-delete-confirm") {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        proxy.scrollTo("wajib-section", anchor: .top)
+                        if args.contains("--preview-delete-confirm") && deleteTarget == nil {
+                            try? await Task.sleep(nanoseconds: 250_000_000)
+                            deleteTarget = DeleteDocsTarget(
+                                tanggal: appState.selectedDate,
+                                readableDate: PrayerDetector.formatReadableIndonesianDate(appState.selectedDate),
+                                prayer: .dzuhur,
+                                label: "Dzuhur",
+                                tabName: "DHUHUR&JUMAT",
+                                waktu: "12:14"
+                            )
+                        }
+                    }
+                }
+                #endif
+            }
+            .task(id: appState.selectedDate) {
+                await appState.refreshPrayerTimes(for: appState.selectedDate)
+            }
         }
     }
 
@@ -613,8 +680,38 @@ struct ScheduleView: View {
                 }
                 .buttonStyle(.plain)
 
-                // Quick Camera & Checkmark
+                // Quick Camera / Delete Docs & Checkmark
                 HStack(spacing: 8) {
+                    if let record, record.source == "auto" {
+                        Button {
+                            Haptics.warning()
+                            let cleanTime = (record.waktu.isEmpty || record.waktu == "--:--") ? nil : record.waktu
+                            deleteTarget = DeleteDocsTarget(
+                                tanggal: appState.selectedDate,
+                                readableDate: PrayerDetector.formatReadableIndonesianDate(appState.selectedDate),
+                                prayer: item.prayer,
+                                label: item.label,
+                                tabName: item.prayer.docsTabName,
+                                waktu: cleanTime
+                            )
+                        } label: {
+                            Image(systemName: "trash.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(palette.danger)
+                                .frame(width: 36, height: 36)
+                                .background(
+                                    Circle()
+                                        .fill(palette.dangerSoft)
+                                        .overlay(
+                                            Circle().strokeBorder(palette.danger.opacity(0.32), lineWidth: 1)
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(appState.isDeletingDocs)
+                        .accessibilityLabel("Hapus \(item.label) dari Google Docs")
+                    }
+
                     if !checked && appState.selectedDate == todayYMD {
                         Button {
                             Haptics.light()
