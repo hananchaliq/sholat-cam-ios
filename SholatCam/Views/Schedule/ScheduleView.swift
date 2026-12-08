@@ -374,38 +374,36 @@ struct ScheduleView: View {
                             appState.selectedDate = ymd
                         }
                     } label: {
-                        ZStack {
+                        VStack(spacing: 4) {
+                            Text(PrayerDetector.shortDayName(for: ymd))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(
+                                    isSelected
+                                        ? palette.accentForeground
+                                        : isToday ? palette.accent10 : palette.textMuted
+                                )
+
+                            Text("\(PrayerDetector.dayNumber(for: ymd))")
+                                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                                .foregroundStyle(isSelected ? palette.accentForeground : palette.textPrimary)
+
+                            Circle()
+                                .fill(
+                                    recordCount > 0
+                                        ? (isSelected ? palette.accentForeground : palette.success)
+                                        : Color.clear
+                                )
+                                .frame(width: 5, height: 5)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 62)
+                        .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .fill(palette.accent10)
                                     .matchedGeometryEffect(id: "week-day-pill", in: calendarNS)
                             }
-
-                            VStack(spacing: 4) {
-                                Text(PrayerDetector.shortDayName(for: ymd))
-                                    .font(.system(size: 10.5, weight: .semibold))
-                                    .foregroundStyle(
-                                        isSelected
-                                            ? palette.accentForeground
-                                            : isToday ? palette.accent10 : palette.textMuted
-                                    )
-
-                                Text("\(PrayerDetector.dayNumber(for: ymd))")
-                                    .font(.system(size: 15, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(isSelected ? palette.accentForeground : palette.textPrimary)
-
-                                Circle()
-                                    .fill(
-                                        recordCount > 0
-                                            ? (isSelected ? palette.accentForeground : palette.success)
-                                            : Color.clear
-                                    )
-                                    .frame(width: 5, height: 5)
-                            }
-                            .padding(.vertical, 8)
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 62)
                     }
                     .buttonStyle(.plain)
                 }

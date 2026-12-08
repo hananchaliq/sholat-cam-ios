@@ -241,20 +241,20 @@ struct SubmissionView: View {
                                 appState.submitPrayer = tab
                             }
                         } label: {
-                            ZStack {
-                                if selected {
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(palette.accent10)
-                                        .matchedGeometryEffect(id: "submit-tab-pill", in: prayerPillNS)
+                            Text(tab.shortLabel)
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(selected ? palette.accentForeground : palette.textMuted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                                .background {
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                            .fill(palette.accent10)
+                                            .matchedGeometryEffect(id: "submit-tab-pill", in: prayerPillNS)
+                                    }
                                 }
-                                Text(tab.shortLabel)
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(selected ? palette.accentForeground : palette.textMuted)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 40)
                         }
                         .buttonStyle(.plain)
                     }

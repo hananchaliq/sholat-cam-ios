@@ -21,47 +21,45 @@ struct FloatingTabBar: View {
                         activeTab = tab
                     }
                 } label: {
-                    ZStack {
+                    VStack(spacing: 3) {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: tab.systemImage)
+                                .font(.system(size: 17, weight: .semibold))
+                                .symbolRenderingMode(.hierarchical)
+
+                            if tab == .gallery && batchCount > 0 {
+                                Text(batchCount > 99 ? "99+" : "\(batchCount)")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(palette.accentForeground)
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 1)
+                                    .background(
+                                        Capsule().fill(isSelected ? Color.black.opacity(0.28) : palette.accent10)
+                                    )
+                                    .offset(x: 11, y: -5)
+                            } else if showReadyDot {
+                                Circle()
+                                    .fill(palette.accent10)
+                                    .frame(width: 7, height: 7)
+                                    .offset(x: 5, y: -3)
+                            }
+                        }
+
+                        Text(tab.title)
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isSelected ? palette.accentForeground : palette.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background {
                         if isSelected {
                             Capsule()
                                 .fill(palette.accent10)
                                 .matchedGeometryEffect(id: "ios-capsule-pill", in: tabNamespace)
                                 .shadow(color: palette.accent10.opacity(0.28), radius: 8, y: 3)
                         }
-
-                        VStack(spacing: 3) {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: tab.systemImage)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .symbolRenderingMode(.hierarchical)
-
-                                if tab == .gallery && batchCount > 0 {
-                                    Text(batchCount > 99 ? "99+" : "\(batchCount)")
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(palette.accentForeground)
-                                        .padding(.horizontal, 4.5)
-                                        .padding(.vertical, 1)
-                                        .background(
-                                            Capsule().fill(isSelected ? Color.black.opacity(0.28) : palette.accent10)
-                                        )
-                                        .offset(x: 11, y: -5)
-                                } else if showReadyDot {
-                                    Circle()
-                                        .fill(palette.accent10)
-                                        .frame(width: 7, height: 7)
-                                        .offset(x: 5, y: -3)
-                                }
-                            }
-
-                            Text(tab.title)
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(isSelected ? palette.accentForeground : palette.textSecondary)
-                        .padding(.vertical, 8)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 52)
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -69,20 +67,22 @@ struct FloatingTabBar: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
+        .frame(height: 52)
         .padding(6)
-        .background(
+        .background {
             Capsule()
                 .fill(.ultraThinMaterial)
                 .overlay(
                     Capsule()
-                        .fill(palette.surface30.opacity(palette.isDark ? 0.55 : 0.72))
+                        .fill(palette.surface30.opacity(palette.isDark ? 0.62 : 0.78))
                 )
                 .overlay(
                     Capsule()
                         .strokeBorder(palette.borderStrong, lineWidth: 1)
                 )
-                .shadow(color: Color.black.opacity(palette.isDark ? 0.45 : 0.14), radius: 22, y: 10)
-        )
+                .shadow(color: Color.black.opacity(palette.isDark ? 0.45 : 0.14), radius: 20, y: 8)
+        }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 18)
         .padding(.bottom, 6)
     }

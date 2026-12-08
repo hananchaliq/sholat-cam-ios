@@ -56,6 +56,12 @@ private struct RootContainerView: View {
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.showSplash)
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.isUnlocked)
         .task {
+            #if DEBUG
+            if applyDebugPreviewArgumentsIfPresent() {
+                await appState.refreshPrayerTimes()
+                return
+            }
+            #endif
             appState.locationService.requestLocation()
             await appState.refreshDocsHistory(notify: false)
             await appState.refreshPrayerTimes()
@@ -65,6 +71,60 @@ private struct RootContainerView: View {
             Task { await appState.refreshPrayerTimes() }
         }
     }
+
+    #if DEBUG
+    @discardableResult
+    private func applyDebugPreviewArgumentsIfPresent() -> Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "--preview-screen"), idx + 1 < args.count else {
+            return false
+        }
+        let target = args[idx + 1]
+        appState.showSplash = false
+
+        let today = PrayerDetector.formatDateInput(Date())
+        appState.history = [
+            today: [
+                PrayerType.subuh.rawValue: PrayerHistoryEntry(sentAt: today, waktu: "04:38", source: "auto", tabTitle: "SUBUH"),
+                PrayerType.dzuhur.rawValue: PrayerHistoryEntry(sentAt: today, waktu: "12:14", source: "auto", tabTitle: "DHUHUR&JUMAT"),
+                PrayerType.dhuha.rawValue: PrayerHistoryEntry(sentAt: today, waktu: "07:20", source: "auto", tabTitle: "DHUHA")
+            ]
+        ]
+
+        switch target {
+        case "lock":
+            appState.isUnlocked = false
+        case "schedule":
+            appState.isUnlocked = true
+            appState.themeID = .nocturneGold
+            appState.activeTab = .schedule
+        case "schedule-light":
+            appState.isUnlocked = true
+            appState.themeID = .porcelainCobalt
+            appState.activeTab = .schedule
+        case "camera":
+            appState.isUnlocked = true
+            appState.themeID = .nocturneGold
+            appState.activeTab = .camera
+        case "gallery":
+            appState.isUnlocked = true
+            appState.themeID = .nocturneGold
+            appState.activeTab = .gallery
+        case "submit":
+            appState.isUnlocked = true
+            appState.themeID = .nocturneGold
+            appState.activeTab = .submit
+        case "settings":
+            appState.isUnlocked = true
+            appState.themeID = .nocturneGold
+            appState.activeTab = .schedule
+            appState.settingsOpen = true
+        default:
+            return false
+        }
+        return true
+    }
+    #endif
 
     private var mainShell: some View {
         @Bindable var bindable = appState
@@ -167,5 +227,6 @@ private struct RootContainerView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(palette.separator).frame(height: 1)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

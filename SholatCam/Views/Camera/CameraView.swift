@@ -29,6 +29,14 @@ struct CameraView: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             camera.start()
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--preview-screen") {
+                if ProcessInfo.processInfo.arguments.contains("--preview-custom-clock") {
+                    clockState = CameraClock.applyCustomTime(now: Date(), state: .default, timeString: "12:15")
+                }
+                return
+            }
+            #endif
             appState.locationService.requestLocation()
         }
         .onDisappear {
