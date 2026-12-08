@@ -40,6 +40,21 @@ private struct DocsSubmitResponse: Decodable {
     let error: String?
 }
 
+private struct DocsDeleteRequest: Encodable {
+    let docId: String
+    let tanggal: String
+    let waktu: String?
+    let jenisIbadah: String
+}
+
+private struct DocsDeleteResponse: Decodable {
+    let ok: Bool?
+    let tab: String?
+    let deletedCount: Int?
+    let remainingRows: Int?
+    let error: String?
+}
+
 private struct AnalyzePhotoRequest: Encodable {
     let imageBase64: String
     let mimeType: String
@@ -145,6 +160,7 @@ actor SholatAPIClient {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("SholatCam", forHTTPHeaderField: "X-Requested-With")
         request.httpBody = try JSONEncoder().encode(payload)
 
         let (data, response) = try await session.data(for: request)
@@ -154,6 +170,47 @@ actor SholatAPIClient {
         }
         if !(200...299).contains(http.statusCode) || decoded.ok != true {
             throw APIError.serverError(decoded.error ?? "Gagal mengirim ke Google Docs (\(http.statusCode))")
+        }
+        return decoded.tab ?? jenisIbadah.docsTabName
+    }
+
+    func deleteFromDocs(
+        rawDocID: String,
+        tanggal: String,
+        waktu: String?,
+        jenisIbadah: PrayerType
+    ) async throws -> String {
+        let docID = AppConstants.extractDocsID(from: rawDocID)
+        guard !docID.isEmpty else {
+            throw APIError.serverError("ID Google Docs belum diisi di Pengaturan.")
+        }
+        guard let url = URL(string: "\(AppConstants.apiBaseURL)/api/docs-delete") else {
+            throw APIError.invalidURL
+        }
+
+        let payload = DocsDeleteRequest(
+            docId: docID,
+            tanggal: tanggal,
+            waktu: waktu,
+            jenisIbadah: jenisIbadah.canonicalDocsKey.rawValue
+        )
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("SholatCam", forHTTPHeaderField: "X-Requested-With")
+        request.httpBody = try JSONEncoder().encode(payload)
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.decodingError }
+        guard let decoded = try? JSONDecoder().decode(DocsDeleteResponse.self, from: data) else {
+            throw APIError.decodingError
+        }
+        if !(200...299).contains(http.statusCode) || decoded.ok != true {
+            throw APIError.serverError(decoded.error ?? "Gagal menghapus dari Google Docs (\(http.statusCode))")
+        }
+        if decoded.deletedCount == 0 {
+            throw APIError.serverError("Baris catatan tidak ditemukan di Google Docs untuk dihapus.")
         }
         return decoded.tab ?? jenisIbadah.docsTabName
     }

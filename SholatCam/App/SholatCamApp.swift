@@ -56,6 +56,9 @@ private struct RootContainerView: View {
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.showSplash)
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.isUnlocked)
         .task {
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                return
+            }
             #if DEBUG
             if applyDebugPreviewArgumentsIfPresent() {
                 await appState.refreshPrayerTimes()
@@ -83,11 +86,23 @@ private struct RootContainerView: View {
         appState.showSplash = false
 
         let today = PrayerDetector.formatDateInput(Date())
+        let yesterday = PrayerDetector.shiftDate(today, byDays: -1)
+        let twoDaysAgo = PrayerDetector.shiftDate(today, byDays: -2)
         appState.history = [
             today: [
                 PrayerType.subuh.rawValue: PrayerHistoryEntry(sentAt: today, waktu: "04:38", source: "auto", tabTitle: "SUBUH"),
                 PrayerType.dzuhur.rawValue: PrayerHistoryEntry(sentAt: today, waktu: "12:14", source: "auto", tabTitle: "DHUHUR&JUMAT"),
                 PrayerType.dhuha.rawValue: PrayerHistoryEntry(sentAt: today, waktu: "07:20", source: "auto", tabTitle: "DHUHA")
+            ],
+            yesterday: [
+                PrayerType.subuh.rawValue: PrayerHistoryEntry(sentAt: yesterday, waktu: "04:36", source: "auto", tabTitle: "SUBUH"),
+                PrayerType.ashar.rawValue: PrayerHistoryEntry(sentAt: yesterday, waktu: "15:24", source: "auto", tabTitle: "ASHAR"),
+                PrayerType.maghrib.rawValue: PrayerHistoryEntry(sentAt: yesterday, waktu: "18:06", source: "auto", tabTitle: "MAGRIB"),
+                PrayerType.isya.rawValue: PrayerHistoryEntry(sentAt: yesterday, waktu: "19:22", source: "auto", tabTitle: "ISYA")
+            ],
+            twoDaysAgo: [
+                PrayerType.subuh.rawValue: PrayerHistoryEntry(sentAt: twoDaysAgo, waktu: "04:35", source: "auto", tabTitle: "SUBUH"),
+                PrayerType.maghrib.rawValue: PrayerHistoryEntry(sentAt: twoDaysAgo, waktu: "18:05", source: "auto", tabTitle: "MAGRIB")
             ]
         ]
 

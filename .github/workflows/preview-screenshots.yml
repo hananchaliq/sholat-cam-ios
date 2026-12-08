@@ -36,8 +36,9 @@ jobs:
                       print(d['udid'])
                       sys.exit(0)
           ")
+          test -n "$SIM_ID" || { echo "No available iPhone Simulator found"; exit 1; }
           echo "SIM_ID=$SIM_ID" >> $GITHUB_ENV
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project SholatCam.xcodeproj \
             -scheme SholatCam \
             -configuration Debug \
@@ -47,6 +48,12 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=YES
+
+          xcodebuild test-without-building \
+            -project SholatCam.xcodeproj \
+            -scheme SholatCam \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -derivedDataPath build/DerivedData
 
       - name: Boot Simulator & Capture All SholatCam Screens
         run: |
@@ -69,13 +76,11 @@ jobs:
             xcrun simctl io "$SIM_ID" screenshot "previews/$filename"
           }
 
-          capture "01_lock_pin.png" --preview-screen lock
-          capture "02_jadwal_nocturne_gold.png" --preview-screen schedule
-          capture "03_jadwal_porcelain_cobalt.png" --preview-screen schedule-light
-          capture "04_kamera_custom_clock.png" --preview-screen camera --preview-custom-clock
-          capture "05_galeri_batch.png" --preview-screen gallery
-          capture "06_kirim_docs.png" --preview-screen submit
-          capture "07_pengaturan_60_30_10.png" --preview-screen settings
+          capture "02_jadwal_nocturne_gold.png" --preview-screen schedule --preview-scroll-wajib
+          capture "08_jadwal_konfirmasi_hapus.png" --preview-screen schedule --preview-delete-confirm
+          capture "04_kamera_watermark_template.png" --preview-screen camera --preview-custom-clock
+          capture "09_kamera_template_tertinggal.png" --preview-screen camera --preview-missing-templates
+          capture "03_jadwal_porcelain_cobalt.png" --preview-screen schedule-light --preview-scroll-wajib
 
           ls -lh previews/
 

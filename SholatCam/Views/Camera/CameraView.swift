@@ -6,6 +6,7 @@ struct CameraView: View {
     @State private var camera = CameraController()
     @State private var aspectRatio: AspectRatioOption = .square
     @State private var clockState: CameraClockState = .default
+    @State private var activeTemplateID: String?
     @State private var isCapturing = false
     @State private var flashVisible = false
     @State private var pinchBaseZoom: CGFloat = 1.0
@@ -15,32 +16,75 @@ struct CameraView: View {
     private let nudgeOptions: [Int] = [-5, -1, 1, 5]
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                viewfinderCard
-                zoomSliderRow
-                shutterDock
-                realTimeClockAndWatermarkPanel
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 108)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onAppear {
-            camera.start()
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--preview-screen") {
-                if ProcessInfo.processInfo.arguments.contains("--preview-custom-clock") {
-                    clockState = CameraClock.applyCustomTime(now: Date(), state: .default, timeString: "12:15")
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 14) {
+                    viewfinderCard
+                    zoomSliderRow
+                    shutterDock
+                    realTimeClockAndWatermarkPanel
+                    MissingPrayerTemplatesCard(
+                        history: appState.history,
+                        dailyTimes: appState.dailyTimes,
+                        palette: palette,
+                        activeTemplateID: activeTemplateID,
+                        onSelectTemplate: applyMissingTemplate,
+                        onClearTemplate: resetToPhoneClock
+                    )
+                    .id("missing-templates-card")
                 }
-                return
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 108)
             }
-            #endif
-            appState.locationService.requestLocation()
+            .scrollDismissesKeyboard(.interactively)
+            .onAppear {
+                camera.start()
+                #if DEBUG
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("--preview-screen") {
+                    if args.contains("--preview-missing-templates") || args.contains("--preview-custom-clock") {
+                        let slots = MissingPrayerTemplates.computeMissingSlots(
+                            history: appState.history,
+                            now: Date(),
+                            dailyTimes: appState.dailyTimes
+                        )
+                        if let pick = slots.first(where: { $0.canonicalPrayer == .dzuhur }) ?? slots.first {
+                            applyMissingTemplate(pick)
+                        } else {
+                            clockState = CameraClock.applyCustomTime(now: Date(), state: .default, timeString: "12:15")
+                        }
+                    }
+                    if args.contains("--preview-missing-templates") {
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 450_000_000)
+                            proxy.scrollTo("missing-templates-card", anchor: .bottom)
+                        }
+                    }
+                    return
+                }
+                #endif
+                appState.locationService.requestLocation()
+            }
+            .onDisappear {
+                camera.stop()
+            }
         }
-        .onDisappear {
-            camera.stop()
+    }
+
+    private func applyMissingTemplate(_ slot: MissingPrayerSlot) {
+        let now = Date()
+        let withDate = CameraClock.applyCustomDate(now: now, state: .default, dateString: slot.tanggal)
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            clockState = CameraClock.applyCustomTime(now: now, state: withDate, timeString: slot.suggestedTime)
+            activeTemplateID = slot.id
+        }
+    }
+
+    private func resetToPhoneClock() {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+            clockState = .default
+            activeTemplateID = nil
         }
     }
 
@@ -558,6 +602,7 @@ struct CameraView: View {
                         Haptics.selection()
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                             clockState = CameraClock.setSyncToPhone(newValue)
+                            activeTemplateID = nil
                         }
                     }
                 ))
@@ -582,6 +627,7 @@ struct CameraView: View {
                                 selection: Binding(
                                     get: { currentEffective },
                                     set: { picked in
+                                        activeTemplateID = nil
                                         clockState = CameraClock.applyPickedDate(
                                             now: Date(),
                                             state: clockState,
@@ -616,6 +662,7 @@ struct CameraView: View {
                                 selection: Binding(
                                     get: { currentEffective },
                                     set: { picked in
+                                        activeTemplateID = nil
                                         clockState = CameraClock.applyPickedTime(
                                             now: Date(),
                                             state: clockState,
@@ -646,6 +693,7 @@ struct CameraView: View {
                         ForEach(nudgeOptions, id: \.self) { delta in
                             Button {
                                 Haptics.selection()
+                                activeTemplateID = nil
                                 clockState = CameraClock.nudge(state: clockState, deltaMinutes: delta)
                             } label: {
                                 Text(delta > 0 ? "+\(delta)m" : "\(delta)m")
@@ -668,9 +716,7 @@ struct CameraView: View {
 
                         Button {
                             Haptics.light()
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
-                                clockState = .default
-                            }
+                            resetToPhoneClock()
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.counterclockwise")
