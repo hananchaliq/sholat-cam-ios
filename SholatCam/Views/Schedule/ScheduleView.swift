@@ -1,0 +1,843 @@
+import SwiftUI
+
+struct ScheduleView: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.openURL) private var openURL
+
+    @State private var showDatePickerSheet = false
+    @State private var schedulingAdzan = false
+    @Namespace private var calendarNS
+
+    private var palette: ThemePalette { appState.palette }
+    private var todayYMD: String { PrayerDetector.formatDateInput(Date()) }
+
+    private var scheduled: [ScheduledPrayerItem] {
+        PrayerDetector.scheduledPrayers(for: appState.selectedDate)
+    }
+
+    private var wajibItems: [ScheduledPrayerItem] {
+        scheduled.filter(\.isWajib)
+    }
+
+    private var sunnahItems: [ScheduledPrayerItem] {
+        scheduled.filter { !$0.isWajib }
+    }
+
+    private var wajibDoneCount: Int {
+        wajibItems.filter {
+            PrayerDetector.recordFor(prayer: $0.prayer, on: appState.selectedDate, in: appState.history) != nil
+        }.count
+    }
+
+    private var sunnahDoneCount: Int {
+        sunnahItems.filter {
+            PrayerDetector.recordFor(prayer: $0.prayer, on: appState.selectedDate, in: appState.history) != nil
+        }.count
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                headerRow
+                heroTimepieceCard
+                weekCalendarRibbon
+                wajibSection
+                sunnahSection
+                docsAndAdzanCard
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 108)
+        }
+        .refreshable {
+            await appState.refreshDocsHistory(notify: true)
+            await appState.refreshPrayerTimes()
+        }
+        .sheet(isPresented: $showDatePickerSheet) {
+            datePickerSheet
+        }
+        .task(id: appState.selectedDate) {
+            await appState.refreshPrayerTimes(for: appState.selectedDate)
+        }
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Jadwal Ibadah")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.textPrimary)
+                Text("\(appState.totalDocsRecords) catatan tersimpan di 8 tab Docs")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(palette.textMuted)
+            }
+
+            Spacer()
+
+            Button {
+                Haptics.light()
+                Task { await appState.refreshDocsHistory(notify: true) }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 12, weight: .bold))
+                        .rotationEffect(.degrees(appState.isSyncingDocs ? 360 : 0))
+                        .animation(
+                            appState.isSyncingDocs
+                                ? .linear(duration: 0.9).repeatForever(autoreverses: false)
+                                : .default,
+                            value: appState.isSyncingDocs
+                        )
+                    Text(appState.isSyncingDocs ? "Sync..." : "Sync Docs")
+                        .font(.system(size: 12, weight: .bold))
+                }
+                .foregroundStyle(palette.textPrimary)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 38)
+                .background(
+                    Capsule()
+                        .fill(palette.surface30)
+                        .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(appState.isSyncingDocs)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private var heroTimepieceCard: some View {
+        TimelineView(.periodic(from: .now, by: 1.0)) { context in
+            let now = context.date
+            let nextInfo = appState.selectedDate == todayYMD ? computeNextPrayer(now: now) : nil
+
+            VStack(alignment: .leading, spacing: 18) {
+                // Top Telemetry Row
+                HStack {
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(Color(hex: 0x34D399))
+                            .frame(width: 7, height: 7)
+                        Text(appState.dailyTimes.sourceLabel)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.85))
+                    }
+
+                    Spacer()
+
+                    Text("\(PrayerDetector.formatTimeInput(now)) \(NotificationScheduler.localZoneLabel)")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule()
+                                .fill(Color.white.opacity(0.10))
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                        )
+                }
+                .padding(.bottom, 10)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
+                }
+
+                // Monumental Timepiece Section
+                VStack(alignment: .leading, spacing: 4) {
+                    if let nextInfo {
+                        Text("Sholat berikutnya · pukul \(nextInfo.time) \(NotificationScheduler.localZoneLabel)")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.75))
+
+                        Text(nextInfo.label)
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+
+                        Text(nextInfo.countdown)
+                            .font(.system(size: 44, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                    } else {
+                        Text("Arsip Jurnal Google Docs")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.75))
+
+                        Text(
+                            wajibDoneCount == wajibItems.count
+                                ? "5 Waktu Lengkap"
+                                : "\(wajibDoneCount) dari \(wajibItems.count) Wajib"
+                        )
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    }
+
+                    Text(PrayerDetector.formatReadableIndonesianDate(appState.selectedDate))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.62))
+                        .padding(.top, 2)
+                }
+
+                // 5-Segment Horizontal Wajib Meter + 3 Sunnah Chips
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Progres Sholat Wajib")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.86))
+                        Spacer()
+                        Text("\(wajibDoneCount)/\(wajibItems.count)")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                    }
+
+                    HStack(spacing: 6) {
+                        ForEach(wajibItems) { item in
+                            let done = PrayerDetector.recordFor(
+                                prayer: item.prayer,
+                                on: appState.selectedDate,
+                                in: appState.history
+                            ) != nil
+                            let isNext = nextInfo?.prayer == item.prayer && !(nextInfo?.isTomorrow ?? false)
+
+                            VStack(spacing: 6) {
+                                Capsule()
+                                    .fill(done ? Color(hex: 0x34D399) : Color.white.opacity(0.16))
+                                    .frame(height: 7)
+                                    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: done)
+
+                                Text(item.prayer.shortLabel)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(
+                                        done
+                                            ? Color(hex: 0x6EE7B7)
+                                            : isNext ? .white : Color.white.opacity(0.55)
+                                    )
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+
+                    Divider().overlay(Color.white.opacity(0.12))
+
+                    HStack(spacing: 6) {
+                        Text("Sunnah:")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.58))
+
+                        ForEach(sunnahItems) { item in
+                            let done = PrayerDetector.recordFor(
+                                prayer: item.prayer,
+                                on: appState.selectedDate,
+                                in: appState.history
+                            ) != nil
+                            HStack(spacing: 3) {
+                                if done {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 9, weight: .bold))
+                                }
+                                Text(item.prayer.shortLabel)
+                                    .font(.system(size: 10.5, weight: .semibold))
+                            }
+                            .foregroundStyle(done ? Color(hex: 0xA7F3D0) : Color.white.opacity(0.75))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule()
+                                    .fill(done ? Color(hex: 0x34D399).opacity(0.22) : Color.white.opacity(0.08))
+                            )
+                        }
+                    }
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.white.opacity(0.055))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                )
+
+                // Primary 10%-Accent CTA
+                Button {
+                    Haptics.medium()
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                        appState.activeTab = .camera
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 14, weight: .bold))
+                        Text("Ambil Foto Sholat")
+                            .font(.system(size: 14.5, weight: .bold))
+                    }
+                    .foregroundStyle(palette.accentForeground)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(palette.accent10)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(20)
+            .background(
+                ZStack {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(palette.heroGradient)
+
+                    // Architectural subtle grid overlay
+                    Canvas { ctx, size in
+                        let step: CGFloat = 42
+                        var path = Path()
+                        stride(from: step, to: size.width, by: step).forEach { x in
+                            path.move(to: CGPoint(x: x, y: 0))
+                            path.addLine(to: CGPoint(x: x, y: size.height))
+                        }
+                        stride(from: step, to: size.height, by: step).forEach { y in
+                            path.move(to: CGPoint(x: 0, y: y))
+                            path.addLine(to: CGPoint(x: size.width, y: y))
+                        }
+                        ctx.stroke(path, with: .color(.white.opacity(0.055)), lineWidth: 0.8)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                }
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(palette.heroBorder, lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(palette.isDark ? 0.35 : 0.14), radius: 20, y: 10)
+        }
+    }
+
+    private var weekCalendarRibbon: some View {
+        let week = PrayerDetector.weekDates(around: appState.selectedDate)
+
+        return VStack(spacing: 12) {
+            HStack {
+                HStack(spacing: 8) {
+                    Text(PrayerDetector.formatMonthYear(appState.selectedDate).capitalized)
+                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+
+                    if appState.selectedDate != todayYMD {
+                        Button {
+                            Haptics.selection()
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                                appState.selectedDate = todayYMD
+                            }
+                        } label: {
+                            Text("Hari Ini")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(palette.accent10)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(palette.accentSoft))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Spacer()
+
+                HStack(spacing: 6) {
+                    calendarIconButton(systemName: "calendar") {
+                        showDatePickerSheet = true
+                    }
+                    calendarIconButton(systemName: "chevron.left") {
+                        Haptics.selection()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                            appState.selectedDate = PrayerDetector.shiftDate(appState.selectedDate, byDays: -7)
+                        }
+                    }
+                    calendarIconButton(systemName: "chevron.right") {
+                        Haptics.selection()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                            appState.selectedDate = PrayerDetector.shiftDate(appState.selectedDate, byDays: 7)
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 5) {
+                ForEach(week, id: \.self) { ymd in
+                    let isSelected = ymd == appState.selectedDate
+                    let isToday = ymd == todayYMD
+                    let recordCount = appState.history[ymd]?.count ?? 0
+
+                    Button {
+                        Haptics.selection()
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                            appState.selectedDate = ymd
+                        }
+                    } label: {
+                        ZStack {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(palette.accent10)
+                                    .matchedGeometryEffect(id: "week-day-pill", in: calendarNS)
+                            }
+
+                            VStack(spacing: 4) {
+                                Text(PrayerDetector.shortDayName(for: ymd))
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(
+                                        isSelected
+                                            ? palette.accentForeground
+                                            : isToday ? palette.accent10 : palette.textMuted
+                                    )
+
+                                Text("\(PrayerDetector.dayNumber(for: ymd))")
+                                    .font(.system(size: 15, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isSelected ? palette.accentForeground : palette.textPrimary)
+
+                                Circle()
+                                    .fill(
+                                        recordCount > 0
+                                            ? (isSelected ? palette.accentForeground : palette.success)
+                                            : Color.clear
+                                    )
+                                    .frame(width: 5, height: 5)
+                            }
+                            .padding(.vertical, 8)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 62)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(palette.surface30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                )
+        )
+    }
+
+    private func calendarIconButton(systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(palette.fill))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var wajibSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Sholat Wajib")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                    Text("Sinkron langsung ke 5 tab utama Google Docs")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textMuted)
+                }
+                Spacer()
+                Text("\(wajibDoneCount)/\(wajibItems.count)")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(palette.surface30)
+                            .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                    )
+            }
+            .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                let nextPrayer = appState.selectedDate == todayYMD ? computeNextPrayer(now: Date()) : nil
+                ForEach(Array(wajibItems.enumerated()), id: \.element.id) { idx, item in
+                    let record = PrayerDetector.recordFor(
+                        prayer: item.prayer,
+                        on: appState.selectedDate,
+                        in: appState.history
+                    )
+                    let isNext = nextPrayer?.prayer == item.prayer && !(nextPrayer?.isTomorrow ?? false)
+                    prayerRow(
+                        item: item,
+                        scheduledTime: appState.dailyTimes.time(for: item.prayer),
+                        record: record,
+                        isNext: isNext,
+                        showDivider: idx > 0
+                    )
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(palette.surface30)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                    )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+    }
+
+    private var sunnahSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Ibadah Sunnah")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                    Text("Tab DHUHA, MENGAJI & TAHAJJUD")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textMuted)
+                }
+                Spacer()
+                Text("\(sunnahDoneCount)/\(sunnahItems.count)")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(palette.surface30)
+                            .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                    )
+            }
+            .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                ForEach(Array(sunnahItems.enumerated()), id: \.element.id) { idx, item in
+                    let record = PrayerDetector.recordFor(
+                        prayer: item.prayer,
+                        on: appState.selectedDate,
+                        in: appState.history
+                    )
+                    prayerRow(
+                        item: item,
+                        scheduledTime: appState.dailyTimes.time(for: item.prayer),
+                        record: record,
+                        isNext: false,
+                        showDivider: idx > 0
+                    )
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(palette.surface30)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                    )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+    }
+
+    private func prayerRow(
+        item: ScheduledPrayerItem,
+        scheduledTime: String,
+        record: PrayerHistoryEntry?,
+        isNext: Bool,
+        showDivider: Bool
+    ) -> some View {
+        let checked = record != nil
+
+        return VStack(spacing: 0) {
+            if showDivider {
+                Rectangle()
+                    .fill(palette.separator)
+                    .frame(height: 1)
+                    .padding(.leading, 74)
+            }
+
+            HStack(spacing: 12) {
+                // Dedicated Horology Time Column
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(scheduledTime)
+                        .font(.system(size: 14.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isNext && !checked ? palette.accent10 : palette.textPrimary)
+                    Text(NotificationScheduler.localZoneLabel)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(palette.textMuted)
+                }
+                .frame(width: 52, alignment: .leading)
+                .padding(.trailing, 8)
+                .overlay(alignment: .trailing) {
+                    Rectangle().fill(palette.separator).frame(width: 1, height: 32)
+                }
+
+                // Prayer Title & Docs Status
+                Button {
+                    appState.togglePrayerRecord(
+                        tanggal: appState.selectedDate,
+                        prayer: item.prayer,
+                        waktu: scheduledTime,
+                        checked: !checked
+                    )
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(item.label)
+                                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.textPrimary)
+
+                            if isNext && !checked {
+                                Text("Berikutnya")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(palette.accent10)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(palette.accentSoft))
+                            }
+                        }
+
+                        if let record {
+                            let timeSuffix = (record.waktu != "--:--" && !record.waktu.isEmpty) ? " · \(record.waktu)" : ""
+                            Text(record.source == "auto" ? "Tercatat di Docs\(timeSuffix)" : "Ditandai manual")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(palette.success)
+                        } else {
+                            Text(item.isWajib ? "Belum tercatat" : "Opsional")
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.textMuted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                // Quick Camera & Checkmark
+                HStack(spacing: 8) {
+                    if !checked && appState.selectedDate == todayYMD {
+                        Button {
+                            Haptics.light()
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                                appState.activeTab = .camera
+                            }
+                        } label: {
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(palette.textSecondary)
+                                .frame(width: 36, height: 36)
+                                .background(Circle().fill(palette.fill))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ambil foto \(item.label)")
+                    }
+
+                    Button {
+                        appState.togglePrayerRecord(
+                            tanggal: appState.selectedDate,
+                            prayer: item.prayer,
+                            waktu: scheduledTime,
+                            checked: !checked
+                        )
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(checked ? palette.success : Color.clear)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(
+                                            checked ? palette.success : palette.borderStrong,
+                                            lineWidth: 2
+                                        )
+                                )
+                            if checked {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(palette.successForeground)
+                            }
+                        }
+                        .frame(width: 30, height: 30)
+                        .scaleEffect(checked ? 1.0 : 0.94)
+                        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: checked)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 40, height: 40)
+                    .accessibilityLabel(checked ? "Batalkan \(item.label)" : "Tandai \(item.label) selesai")
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+        }
+    }
+
+    private var docsAndAdzanCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "doc.text.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(width: 38, height: 38)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.fill))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Jurnal Google Docs & Adzan")
+                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                    Text("8 tab aktif · pengingat adzan lokal offline iOS")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textMuted)
+                }
+            }
+
+            HStack(spacing: 10) {
+                if let url = appState.googleDocsURL {
+                    Button {
+                        Haptics.light()
+                        openURL(url)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("Buka Docs")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .fill(palette.base60)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    guard !schedulingAdzan else { return }
+                    schedulingAdzan = true
+                    Task {
+                        await appState.enableLocalAdzanReminders()
+                        schedulingAdzan = false
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bell.badge.fill")
+                            .foregroundStyle(palette.accent10)
+                        Text(schedulingAdzan ? "Memproses..." : "Notif Adzan")
+                    }
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(palette.base60)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(schedulingAdzan)
+            }
+
+            if let msg = appState.adzanStatusMessage {
+                Text(msg)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(palette.textSecondary)
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(palette.surface30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                )
+        )
+    }
+
+    private var datePickerSheet: some View {
+        NavigationStack {
+            VStack {
+                DatePicker(
+                    "Pilih Tanggal",
+                    selection: Binding(
+                        get: { PrayerDetector.parseYMD(appState.selectedDate) },
+                        set: { appState.selectedDate = PrayerDetector.formatDateInput($0) }
+                    ),
+                    displayedComponents: .date
+                )
+                .datePickerStyle(.graphical)
+                .tint(palette.accent10)
+                .padding()
+
+                Spacer()
+            }
+            .background(palette.base60.ignoresSafeArea())
+            .navigationTitle("Pilih Tanggal Jurnal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Selesai") {
+                        showDatePickerSheet = false
+                    }
+                    .fontWeight(.bold)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private struct NextPrayerDisplay {
+        let prayer: PrayerType
+        let label: String
+        let time: String
+        let countdown: String
+        let isTomorrow: Bool
+    }
+
+    private func computeNextPrayer(now: Date) -> NextPrayerDisplay? {
+        let cal = Calendar.current
+        let comps = cal.dateComponents([.hour, .minute, .second], from: now)
+        let nowSec = (comps.hour ?? 0) * 3600 + (comps.minute ?? 0) * 60 + (comps.second ?? 0)
+
+        for item in wajibItems {
+            let raw = appState.dailyTimes.time(for: item.prayer)
+            let parts = raw.split(separator: ":")
+            guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { continue }
+            let targetSec = h * 3600 + m * 60
+            if targetSec > nowSec {
+                let diff = targetSec - nowSec
+                return NextPrayerDisplay(
+                    prayer: item.prayer,
+                    label: item.label,
+                    time: raw,
+                    countdown: String(format: "%02d:%02d:%02d", diff / 3600, (diff % 3600) / 60, diff % 60),
+                    isTomorrow: false
+                )
+            }
+        }
+
+        guard let subuh = wajibItems.first else { return nil }
+        let raw = appState.dailyTimes.time(for: subuh.prayer)
+        let parts = raw.split(separator: ":")
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+        let diff = 86_400 - nowSec + h * 3600 + m * 60
+        return NextPrayerDisplay(
+            prayer: subuh.prayer,
+            label: "\(subuh.label) Besok",
+            time: raw,
+            countdown: String(format: "%02d:%02d:%02d", diff / 3600, (diff % 3600) / 60, diff % 60),
+            isTomorrow: true
+        )
+    }
+}

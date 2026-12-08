@@ -1,0 +1,328 @@
+import Foundation
+import Observation
+import SwiftUI
+
+@Observable
+@MainActor
+final class AppState {
+    // Lifecycle & Security
+    var showSplash = true
+    var isUnlocked = false
+    var activeTab: AppTab = .schedule
+    var settingsOpen = false
+
+    // Theme 60-30-10
+    var themeID: AppThemeID {
+        didSet {
+            UserDefaults.standard.set(themeID.rawValue, forKey: Self.themeKey)
+        }
+    }
+
+    var palette: ThemePalette { themeID.palette }
+
+    // Profile & Docs config
+    var profile: StudentProfile {
+        didSet { saveProfile() }
+    }
+
+    var googleDocsID: String {
+        didSet { UserDefaults.standard.set(googleDocsID, forKey: Self.docsKey) }
+    }
+
+    // Cloud Docs History & Prayer Schedule
+    var history: PrayerHistoryMap = [:]
+    var isSyncingDocs = false
+    var dailyTimes: DailyPrayerTimes = .fallback
+    var selectedDate: String = PrayerDetector.formatDateInput(Date())
+    var adzanStatusMessage: String?
+
+    // Capture / Submit state
+    var activePhoto: CapturedPhoto?
+    var activeBatchID: UUID?
+    var submitHasExifDate: Bool?
+    var submitTanggal: String = PrayerDetector.formatDateInput(Date())
+    var submitWaktu: String = PrayerDetector.formatTimeInput(Date())
+    var submitPrayer: PrayerType = .dzuhur
+    var submitReason: String = "Terdeteksi otomatis"
+    var submitCatatan: String = "Berjamaah di Masjid"
+
+    // Batch Queue & Persistent Progress (survives tab switches)
+    var batchItems: [BatchPhotoItem] = []
+    var batchImportProgress: (done: Int, total: Int)?
+    var batchSendingStatus: (current: Int, total: Int, label: String)?
+    var batchErrorMessage: String?
+
+    // Shared Location
+    let locationService = LocationService()
+
+    // Toast
+    var toast: ToastBannerItem?
+    private var toastTask: Task<Void, Never>?
+    private var manualHistory: PrayerHistoryMap = [:]
+
+    private static let themeKey = "sholatcam_ios_theme_v1"
+    private static let profileKey = "sholatcam_ios_profile_v1"
+    private static let docsKey = "sholatcam_ios_docs_id_v1"
+    private static let manualHistoryKey = "sholatcam_ios_manual_history_v1"
+    private static let isoFormatter = ISO8601DateFormatter()
+
+    init() {
+        if let raw = UserDefaults.standard.string(forKey: Self.themeKey),
+           let savedTheme = AppThemeID(rawValue: raw) {
+            self.themeID = savedTheme
+        } else {
+            self.themeID = .nocturneGold
+        }
+
+        if let data = UserDefaults.standard.data(forKey: Self.profileKey),
+           let savedProfile = try? JSONDecoder().decode(StudentProfile.self, from: data) {
+            self.profile = savedProfile
+        } else {
+            self.profile = .default
+        }
+
+        let savedDocs = UserDefaults.standard.string(forKey: Self.docsKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.googleDocsID = savedDocs.isEmpty ? AppConstants.defaultDocsID : savedDocs
+
+        if let mData = UserDefaults.standard.data(forKey: Self.manualHistoryKey),
+           let savedManual = try? JSONDecoder().decode(PrayerHistoryMap.self, from: mData) {
+            self.manualHistory = savedManual
+            self.history = savedManual
+        }
+
+        let detected = PrayerDetector.detectPrayerType(for: Date())
+        self.submitPrayer = detected.prayer.canonicalDocsKey
+        self.submitReason = detected.reason
+    }
+
+    var totalDocsRecords: Int {
+        history.values.reduce(0) { $0 + $1.count }
+    }
+
+    var cleanDocsID: String {
+        AppConstants.extractDocsID(from: googleDocsID)
+    }
+
+    var googleDocsURL: URL? {
+        let id = cleanDocsID
+        guard !id.isEmpty else { return nil }
+        return URL(string: "https://docs.google.com/document/d/\(id)/edit")
+    }
+
+    var isActiveBatchSent: Bool {
+        guard let activeBatchID else { return false }
+        return batchItems.first(where: { $0.id == activeBatchID })?.sent ?? false
+    }
+
+    func showToast(_ kind: ToastBannerItem.Kind, _ message: String) {
+        toastTask?.cancel()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+            toast = ToastBannerItem(kind: kind, message: message)
+        }
+        toastTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    toast = nil
+                }
+            }
+        }
+    }
+
+    func cycleTheme() {
+        let all = AppThemeID.allCases
+        guard let idx = all.firstIndex(of: themeID) else { return }
+        let next = all[(idx + 1) % all.count]
+        withAnimation(.easeInOut(duration: 0.22)) {
+            themeID = next
+        }
+        Haptics.selection()
+        showToast(.info, "Tema aktif: \(next.label)")
+    }
+
+    func lockNow() {
+        Haptics.medium()
+        settingsOpen = false
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.85)) {
+            isUnlocked = false
+        }
+    }
+
+    func refreshDocsHistory(notify: Bool = false) async {
+        guard !isSyncingDocs else { return }
+        isSyncingDocs = true
+        defer { isSyncingDocs = false }
+
+        do {
+            let docsFresh = try await SholatAPIClient.shared.fetchDocsHistory(rawDocID: googleDocsID)
+            let merged = mergeDocsAndManual(docs: docsFresh, manual: manualHistory)
+            history = merged
+            batchItems = PrayerDetector.annotateAndSortBatch(batchItems, against: docsFresh)
+            if notify {
+                Haptics.success()
+                showToast(.success, "Riwayat tersinkronkan dari 8 tab Google Docs")
+            }
+        } catch {
+            if notify {
+                Haptics.error()
+                showToast(.error, error.localizedDescription)
+            }
+        }
+    }
+
+    func refreshPrayerTimes(for ymd: String? = nil) async {
+        let targetDate = ymd ?? selectedDate
+        let loc = locationService.locationInfo
+        let fetched = await SholatAPIClient.shared.fetchDailyPrayerTimes(
+            for: targetDate,
+            latitude: loc?.latitude,
+            longitude: loc?.longitude
+        )
+        dailyTimes = fetched
+    }
+
+    func enableLocalAdzanReminders() async {
+        let today = PrayerDetector.formatDateInput(Date())
+        let loc = locationService.locationInfo
+        let todayTimes = await SholatAPIClient.shared.fetchDailyPrayerTimes(
+            for: today,
+            latitude: loc?.latitude,
+            longitude: loc?.longitude
+        )
+        let (ok, message) = await NotificationScheduler.scheduleDailyAdzanNotifications(times: todayTimes)
+        adzanStatusMessage = message
+        if ok {
+            Haptics.success()
+            showToast(.success, message)
+        } else {
+            Haptics.warning()
+            showToast(.info, message)
+        }
+    }
+
+    func togglePrayerRecord(tanggal: String, prayer: PrayerType, waktu: String, checked: Bool) {
+        let key = prayer.canonicalDocsKey.rawValue
+        var nextManual = manualHistory
+        var mDay = nextManual[tanggal] ?? [:]
+
+        var nextHistory = history
+        var hDay = nextHistory[tanggal] ?? [:]
+
+        if checked {
+            let entry = PrayerHistoryEntry(
+                sentAt: Self.isoFormatter.string(from: Date()),
+                waktu: waktu,
+                source: "manual",
+                tabTitle: prayer.docsTabName
+            )
+            mDay[key] = entry
+            hDay[key] = entry
+            Haptics.success()
+        } else {
+            mDay.removeValue(forKey: key)
+            mDay.removeValue(forKey: prayer.rawValue)
+            hDay.removeValue(forKey: key)
+            hDay.removeValue(forKey: prayer.rawValue)
+            Haptics.light()
+        }
+
+        if mDay.isEmpty { nextManual.removeValue(forKey: tanggal) } else { nextManual[tanggal] = mDay }
+        if hDay.isEmpty { nextHistory.removeValue(forKey: tanggal) } else { nextHistory[tanggal] = hDay }
+
+        manualHistory = nextManual
+        saveManualHistory()
+        history = nextHistory
+    }
+
+    func recordSubmittedPrayer(tanggal: String, prayer: PrayerType, waktu: String) {
+        let key = prayer.canonicalDocsKey.rawValue
+        var nextHistory = history
+        var day = nextHistory[tanggal] ?? [:]
+        day[key] = PrayerHistoryEntry(
+            sentAt: Self.isoFormatter.string(from: Date()),
+            waktu: waktu,
+            source: "auto",
+            tabTitle: prayer.docsTabName
+        )
+        nextHistory[tanggal] = day
+        history = nextHistory
+    }
+
+    func handleCameraCaptured(_ photo: CapturedPhoto) {
+        let detected = PrayerDetector.detectPrayerType(for: photo.capturedAt)
+        activeBatchID = nil
+        activePhoto = photo
+        submitHasExifDate = nil
+        submitTanggal = PrayerDetector.formatDateInput(photo.capturedAt)
+        submitWaktu = PrayerDetector.formatTimeInput(photo.capturedAt)
+        submitPrayer = detected.prayer.canonicalDocsKey
+        submitReason = detected.reason
+        Haptics.success()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            activeTab = .submit
+        }
+    }
+
+    func selectBatchItemForSubmit(_ item: BatchPhotoItem) {
+        activeBatchID = item.id
+        activePhoto = item.photo
+        submitHasExifDate = item.hasExifDate
+        submitTanggal = item.tanggal
+        submitWaktu = item.waktu
+        submitPrayer = item.jenisIbadah.canonicalDocsKey
+        submitReason = item.aiReason ?? item.detectionReason
+        Haptics.light()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            activeTab = .submit
+        }
+    }
+
+    func markBatchItemSent(_ id: UUID) {
+        batchItems = batchItems.map { item in
+            guard item.id == id else { return item }
+            var copy = item
+            copy.sent = true
+            copy.alreadySubmitted = true
+            return copy
+        }
+    }
+
+    func updateSubmitTime(_ timeStr: String) {
+        submitWaktu = timeStr
+        let parts = timeStr.split(separator: ":")
+        guard parts.count == 2, let hh = Int(parts[0]), let mm = Int(parts[1]) else { return }
+        let baseDate = PrayerDetector.parseYMD(submitTanggal)
+        var comps = Calendar.current.dateComponents([.year, .month, .day], from: baseDate)
+        comps.hour = hh
+        comps.minute = mm
+        if let parsed = Calendar.current.date(from: comps) {
+            let detected = PrayerDetector.detectPrayerType(for: parsed)
+            submitPrayer = detected.prayer.canonicalDocsKey
+            submitReason = detected.reason
+        }
+    }
+
+    private func mergeDocsAndManual(docs: PrayerHistoryMap, manual: PrayerHistoryMap) -> PrayerHistoryMap {
+        var combined = manual
+        for (dateKey, prayers) in docs {
+            var day = combined[dateKey] ?? [:]
+            for (prayerKey, entry) in prayers {
+                day[prayerKey] = entry // Google Docs auto entries always take priority
+            }
+            combined[dateKey] = day
+        }
+        return combined
+    }
+
+    private func saveProfile() {
+        if let encoded = try? JSONEncoder().encode(profile) {
+            UserDefaults.standard.set(encoded, forKey: Self.profileKey)
+        }
+    }
+
+    private func saveManualHistory() {
+        if let encoded = try? JSONEncoder().encode(manualHistory) {
+            UserDefaults.standard.set(encoded, forKey: Self.manualHistoryKey)
+        }
+    }
+}

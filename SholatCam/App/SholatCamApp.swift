@@ -1,0 +1,171 @@
+import SwiftUI
+
+@main
+struct SholatCamApp: App {
+    @State private var appState = AppState()
+
+    var body: some Scene {
+        WindowGroup {
+            RootContainerView()
+                .environment(appState)
+                .preferredColorScheme(appState.themeID.colorScheme)
+        }
+    }
+}
+
+private struct RootContainerView: View {
+    @Environment(AppState.self) private var appState
+
+    private var palette: ThemePalette { appState.palette }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Group {
+                if appState.showSplash {
+                    SplashView(palette: palette) {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                            appState.showSplash = false
+                        }
+                    }
+                    .transition(.opacity)
+                } else if !appState.isUnlocked {
+                    SecurityLockView(palette: palette) {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                            appState.isUnlocked = true
+                        }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                } else {
+                    mainShell
+                        .transition(.opacity)
+                }
+            }
+
+            // Floating Top Toast Pill
+            if let toast = appState.toast {
+                ToastBannerView(item: toast, palette: palette) {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        appState.toast = nil
+                    }
+                }
+                .padding(.top, 58)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(50)
+            }
+        }
+        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.showSplash)
+        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.isUnlocked)
+        .task {
+            appState.locationService.requestLocation()
+            await appState.refreshDocsHistory(notify: false)
+            await appState.refreshPrayerTimes()
+        }
+        .onChange(of: appState.locationService.locationInfo) { _, newLoc in
+            guard newLoc != nil else { return }
+            Task { await appState.refreshPrayerTimes() }
+        }
+    }
+
+    private var mainShell: some View {
+        @Bindable var bindable = appState
+
+        return ZStack(alignment: .bottom) {
+            palette.base60.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                topGlassBar
+
+                // Active Screen
+                Group {
+                    switch appState.activeTab {
+                    case .schedule:
+                        ScheduleView()
+                    case .camera:
+                        CameraView()
+                    case .gallery:
+                        GalleryView()
+                    case .submit:
+                        SubmissionView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            // iOS 26 Floating Liquid Glass Capsule Dock
+            FloatingTabBar(
+                activeTab: $bindable.activeTab,
+                palette: palette,
+                hasPhoto: appState.activePhoto != nil,
+                batchCount: appState.batchItems.count
+            )
+        }
+        .sheet(isPresented: $bindable.settingsOpen) {
+            SettingsView()
+        }
+    }
+
+    private var topGlassBar: some View {
+        HStack(spacing: 10) {
+            SholatCamLogoView(palette: palette, size: 36)
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text("SholatCam")
+                        .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+
+                    Circle()
+                        .fill(appState.isSyncingDocs ? palette.warning : palette.success)
+                        .frame(width: 6.5, height: 6.5)
+                }
+
+                let subtitle = [appState.profile.namaSiswa, appState.profile.kelas]
+                    .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                    .joined(separator: " · ")
+
+                Text(subtitle.isEmpty ? "sholat.naan.my.id" : subtitle)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(palette.textMuted)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Button {
+                appState.cycleTheme()
+            } label: {
+                Image(systemName: "paintpalette.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(palette.fill))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ganti tema tampilan")
+
+            Button {
+                Haptics.light()
+                appState.settingsOpen = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(palette.fill))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Buka pengaturan")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(palette.surface30.opacity(palette.isDark ? 0.55 : 0.75))
+                .ignoresSafeArea(edges: .top)
+        )
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(palette.separator).frame(height: 1)
+        }
+    }
+}

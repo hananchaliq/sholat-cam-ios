@@ -1,0 +1,502 @@
+import Photos
+import SwiftUI
+import UIKit
+
+struct SubmissionView: View {
+    @Environment(AppState.self) private var appState
+
+    @State private var isSubmitting = false
+    @State private var statusBanner: (isError: Bool, text: String)?
+    @State private var showLightbox = false
+    @State private var photoSavedToLibrary = false
+    @Namespace private var prayerPillNS
+
+    private var palette: ThemePalette { appState.palette }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                headerRow
+
+                if let photo = appState.activePhoto {
+                    photoPreviewCard(photo)
+                    editorCard(photo)
+                } else {
+                    emptyStateCard
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 108)
+        }
+        .fullScreenCover(isPresented: $showLightbox) {
+            if let photo = appState.activePhoto {
+                PhotoLightboxView(
+                    imageData: photo.jpegData,
+                    caption: "\(appState.submitPrayer.docsTabName) · \(appState.submitTanggal) \(appState.submitWaktu)"
+                )
+            }
+        }
+    }
+
+    private var headerRow: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Kirim ke Docs")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
+            Text("Verifikasi tab tujuan, jam 24 jam, dan catatan sebelum masuk tabel.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(palette.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 2)
+    }
+
+    private var emptyStateCard: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
+                .frame(width: 60, height: 60)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(palette.fill))
+
+            VStack(spacing: 6) {
+                Text("Belum ada foto untuk dikirim")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.textPrimary)
+                Text("Ambil foto sholat langsung dengan watermark GPS atau pilih foto dari Galeri iPhone terlebih dahulu.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.center)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    Haptics.light()
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                        appState.activeTab = .camera
+                    }
+                } label: {
+                    Label("Buka Kamera", systemImage: "camera.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(palette.accentForeground)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 46)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.accent10))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    Haptics.light()
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                        appState.activeTab = .gallery
+                    }
+                } label: {
+                    Label("Import Galeri", systemImage: "photo.stack.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 46)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(palette.base60)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                )
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(24)
+        .background(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(palette.surface30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                )
+        )
+    }
+
+    private func photoPreviewCard(_ photo: CapturedPhoto) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                showLightbox = true
+            } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    if let uiImage = UIImage(data: photo.jpegData) {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 280)
+                            .clipped()
+                    }
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("Perbesar")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(.black.opacity(0.65)))
+                    .padding(10)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            HStack {
+                HStack(spacing: 6) {
+                    Text("\(photo.sizeKB) KB / 1024 KB")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.textPrimary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(palette.fill))
+
+                    Text(photo.source == .camera ? "Kamera GPS" : "Galeri")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.textMuted)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(palette.elevated))
+                }
+
+                Spacer()
+
+                Button {
+                    savePhotoToGallery(photo)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: photoSavedToLibrary ? "checkmark" : "square.and.arrow.down")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(photoSavedToLibrary ? palette.success : palette.textSecondary)
+                        Text(photoSavedToLibrary ? "Tersimpan" : "Simpan")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(palette.base60)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(palette.surface30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                )
+        )
+    }
+
+    private func editorCard(_ photo: CapturedPhoto) -> some View {
+        @Bindable var bindable = appState
+        let alreadyRecorded = PrayerDetector.recordFor(
+            prayer: appState.submitPrayer,
+            on: appState.submitTanggal,
+            in: appState.history
+        ) != nil
+
+        return VStack(spacing: 0) {
+            // Section 1: 8 Docs Tabs Grid
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Tab Tujuan Google Docs")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 10))
+                            .foregroundStyle(palette.accent10)
+                        Text(appState.submitReason)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(palette.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                    ForEach(PrayerType.docsTabCases) { tab in
+                        let selected = appState.submitPrayer.canonicalDocsKey == tab
+                        Button {
+                            Haptics.selection()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                appState.submitPrayer = tab
+                            }
+                        } label: {
+                            ZStack {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(palette.accent10)
+                                        .matchedGeometryEffect(id: "submit-tab-pill", in: prayerPillNS)
+                                }
+                                Text(tab.shortLabel)
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(selected ? palette.accentForeground : palette.textMuted)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(5)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.base60))
+            }
+            .padding(16)
+
+            Rectangle().fill(palette.separator).frame(height: 1)
+
+            // Section 2: Date, Time & Catatan
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Tanggal")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(palette.textMuted)
+                        DatePicker(
+                            "",
+                            selection: Binding(
+                                get: { PrayerDetector.parseYMD(appState.submitTanggal) },
+                                set: { appState.submitTanggal = PrayerDetector.formatDateInput($0) }
+                            ),
+                            displayedComponents: .date
+                        )
+                        .labelsHidden()
+                        .tint(palette.accent10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(palette.base60))
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Waktu (24 Jam)")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(palette.textMuted)
+                        DatePicker(
+                            "",
+                            selection: Binding(
+                                get: { submitTimeDate() },
+                                set: { appState.updateSubmitTime(PrayerDetector.formatTimeInput($0)) }
+                            ),
+                            displayedComponents: .hourAndMinute
+                        )
+                        .labelsHidden()
+                        .tint(palette.accent10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(palette.base60))
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Catatan Kolom Docs")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(palette.textMuted)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(AppConstants.catatanPresets, id: \.self) { preset in
+                                let active = appState.submitCatatan == preset
+                                Button {
+                                    Haptics.selection()
+                                    appState.submitCatatan = preset
+                                } label: {
+                                    Text(preset)
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(active ? palette.accent10 : palette.textMuted)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .fill(active ? palette.accentSoft : palette.base60)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    TextField("Contoh: Berjamaah di Masjid", text: $bindable.submitCatatan)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(palette.base60)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                )
+                        )
+                }
+            }
+            .padding(16)
+
+            Rectangle().fill(palette.separator).frame(height: 1)
+
+            // Section 3: Primary Submit Action
+            VStack(spacing: 12) {
+                if alreadyRecorded {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(palette.success)
+                        Text("\(appState.submitPrayer.docsTabName) pada \(appState.submitTanggal) sudah tercatat di Google Docs.")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.success)
+                        Spacer()
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(palette.successSoft))
+                }
+
+                Button {
+                    guard !isSubmitting else { return }
+                    Task { await submitNow(photo) }
+                } label: {
+                    HStack(spacing: 8) {
+                        if isSubmitting {
+                            ProgressView()
+                                .tint(palette.accentForeground)
+                        } else {
+                            Image(systemName: "paperplane.fill")
+                                .font(.system(size: 14, weight: .bold))
+                        }
+                        Text(
+                            isSubmitting
+                                ? "Mengirim ke tab \(appState.submitPrayer.docsTabName)..."
+                                : "Kirim ke Google Docs (\(appState.submitPrayer.docsTabName))"
+                        )
+                        .font(.system(size: 14.5, weight: .bold))
+                    }
+                    .foregroundStyle(palette.accentForeground)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(palette.accent10)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isSubmitting)
+
+                if let status = statusBanner {
+                    Text(status.text)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(status.isError ? palette.danger : palette.success)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(status.isError ? palette.dangerSoft : palette.successSoft)
+                        )
+                }
+
+                Text("Foto langsung masuk ke tab \(appState.submitPrayer.docsTabName) (urut tanggal lama → baru), lalu file sementara cloud otomatis dihapus.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(16)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(palette.surface30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                )
+        )
+    }
+
+    private func submitTimeDate() -> Date {
+        let base = PrayerDetector.parseYMD(appState.submitTanggal)
+        let parts = appState.submitWaktu.split(separator: ":")
+        var comps = Calendar.current.dateComponents([.year, .month, .day], from: base)
+        comps.hour = parts.count == 2 ? Int(parts[0]) : 12
+        comps.minute = parts.count == 2 ? Int(parts[1]) : 0
+        return Calendar.current.date(from: comps) ?? base
+    }
+
+    private func savePhotoToGallery(_ photo: CapturedPhoto) {
+        let jpegData = photo.jpegData
+        Task {
+            let auth = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard auth == .authorized || auth == .limited else {
+                Haptics.error()
+                appState.showToast(.error, "Izin simpan foto ke Galeri ditolak di Pengaturan iPhone.")
+                return
+            }
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    let req = PHAssetCreationRequest.forAsset()
+                    req.addResource(with: .photo, data: jpegData, options: nil)
+                }
+                photoSavedToLibrary = true
+                Haptics.success()
+                appState.showToast(.info, "Foto berhasil disimpan ke Galeri iPhone")
+            } catch {
+                Haptics.error()
+                appState.showToast(.error, "Gagal menyimpan foto ke Galeri iPhone.")
+            }
+        }
+    }
+
+    private func submitNow(_ photo: CapturedPhoto) async {
+        isSubmitting = true
+        statusBanner = nil
+        defer { isSubmitting = false }
+
+        do {
+            let tabName = try await SholatAPIClient.shared.submitToDocs(
+                rawDocID: appState.googleDocsID,
+                tanggal: appState.submitTanggal,
+                waktu: appState.submitWaktu,
+                jenisIbadah: appState.submitPrayer,
+                catatan: appState.submitCatatan,
+                jpegData: photo.jpegData,
+                fileName: photo.fileName
+            )
+            appState.recordSubmittedPrayer(
+                tanggal: appState.submitTanggal,
+                prayer: appState.submitPrayer,
+                waktu: appState.submitWaktu
+            )
+            if let batchID = appState.activeBatchID {
+                appState.markBatchItemSent(batchID)
+            }
+            let msg = "Berhasil dikirim ke tab \(tabName) di Google Docs!"
+            statusBanner = (false, msg)
+            Haptics.success()
+            appState.showToast(.success, msg)
+            Task { await appState.refreshDocsHistory(notify: false) }
+        } catch {
+            let msg = error.localizedDescription
+            statusBanner = (true, msg)
+            Haptics.error()
+            appState.showToast(.error, msg)
+        }
+    }
+}
