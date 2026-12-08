@@ -206,7 +206,6 @@ struct SubmissionView: View {
     }
 
     private func editorCard(_ photo: CapturedPhoto) -> some View {
-        @Bindable var bindable = appState
         let alreadyRecorded = PrayerDetector.recordFor(
             prayer: appState.submitPrayer,
             on: appState.submitTanggal,
@@ -311,9 +310,35 @@ struct SubmissionView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Catatan Kolom Docs")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(palette.textMuted)
+                    HStack(spacing: 6) {
+                        Text("Catatan Kolom Docs")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(palette.textMuted)
+
+                        Spacer()
+
+                        if appState.isAnalyzingSubmitCatatan {
+                            HStack(spacing: 4) {
+                                ProgressView()
+                                    .scaleEffect(0.65)
+                                    .tint(palette.accent10)
+                                Text("AI membaca situasi...")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(palette.textMuted)
+                            }
+                        } else if appState.submitCatatanFromAI {
+                            HStack(spacing: 4) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text("Terdeteksi AI")
+                                    .font(.system(size: 10.5, weight: .bold))
+                            }
+                            .foregroundStyle(palette.accent10)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(palette.accentSoft))
+                        }
+                    }
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
@@ -321,24 +346,37 @@ struct SubmissionView: View {
                                 let active = appState.submitCatatan == preset
                                 Button {
                                     Haptics.selection()
-                                    appState.submitCatatan = preset
+                                    appState.updateSubmitCatatan(preset)
                                 } label: {
                                     Text(preset)
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .foregroundStyle(active ? palette.accent10 : palette.textMuted)
                                         .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 10)
+                                        .frame(minHeight: 34)
+                                        .background {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                                 .fill(active ? palette.accentSoft : palette.base60)
-                                        )
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                        .strokeBorder(
+                                                            active ? palette.accent10.opacity(0.45) : palette.borderSubtle,
+                                                            lineWidth: 1
+                                                        )
+                                                )
+                                        }
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
 
-                    TextField("Contoh: Berjamaah di Masjid", text: $bindable.submitCatatan)
+                    TextField(
+                        "Contoh: Sholat di Tempat Kerja / Sholat di Kos",
+                        text: Binding(
+                            get: { appState.submitCatatan },
+                            set: { appState.updateSubmitCatatan($0) }
+                        )
+                    )
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                         .padding(.horizontal, 12)
@@ -465,17 +503,19 @@ struct SubmissionView: View {
     }
 
     private func submitNow(_ photo: CapturedPhoto) async {
+        appState.cancelPendingCameraCatatanAnalysis()
         isSubmitting = true
         statusBanner = nil
         defer { isSubmitting = false }
 
         do {
+            let cleanCatatan = appState.submitCatatan.trimmingCharacters(in: .whitespacesAndNewlines)
             let tabName = try await SholatAPIClient.shared.submitToDocs(
                 rawDocID: appState.googleDocsID,
                 tanggal: appState.submitTanggal,
                 waktu: appState.submitWaktu,
                 jenisIbadah: appState.submitPrayer,
-                catatan: appState.submitCatatan,
+                catatan: cleanCatatan.isEmpty ? "Berjamaah di Masjid" : cleanCatatan,
                 jpegData: photo.jpegData,
                 fileName: photo.fileName
             )

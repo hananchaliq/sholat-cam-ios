@@ -443,6 +443,56 @@ struct GalleryView: View {
                     .frame(height: 32)
                 }
 
+                // Inline Catatan Selector (AI-detected situation per photo)
+                HStack(spacing: 6) {
+                    if item.aiCatatanDetected {
+                        HStack(spacing: 3) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 9, weight: .bold))
+                            Text("AI")
+                                .font(.system(size: 9.5, weight: .bold))
+                        }
+                        .foregroundStyle(palette.accent10)
+                        .padding(.horizontal, 7)
+                        .frame(height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(palette.accentSoft)
+                        )
+                    }
+
+                    Menu {
+                        ForEach(AppConstants.catatanPresets, id: \.self) { preset in
+                            Button(preset) {
+                                Haptics.selection()
+                                appState.updateBatchItemCatatan(id: item.id, catatan: preset)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(item.catatan)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(palette.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: 2)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(palette.textMuted)
+                        }
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(palette.base60)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                )
+                        )
+                    }
+                }
+
                 // Status badges
                 HStack(spacing: 6) {
                     if item.alreadySubmitted {
@@ -573,6 +623,10 @@ struct GalleryView: View {
                     ?? fallbackDetected.prayer.canonicalDocsKey
 
                 let timeReadFailed = useAI && (validAIDate == nil || validAITime == nil) && !exif.hasExifDate
+                let resolvedCatatan = AppConstants.resolveInitialCatatan(
+                    suggested: ai?.suggestedCatatan,
+                    prayer: finalPrayer
+                )
 
                 built.append(
                     BatchPhotoItem(
@@ -581,6 +635,8 @@ struct GalleryView: View {
                         tanggal: finalTanggal,
                         waktu: finalWaktu,
                         jenisIbadah: finalPrayer,
+                        catatan: resolvedCatatan.catatan,
+                        aiCatatanDetected: resolvedCatatan.fromAI,
                         hasExifDate: exif.hasExifDate,
                         aiReason: ai?.reason,
                         detectionReason: fallbackDetected.reason,
@@ -626,12 +682,13 @@ struct GalleryView: View {
         for (idx, item) in targets.enumerated() {
             appState.batchSendingStatus = (idx + 1, targets.count, "\(item.jenisIbadah.docsTabName) · \(item.tanggal)")
             do {
+                let cleanCatatan = item.catatan.trimmingCharacters(in: .whitespacesAndNewlines)
                 _ = try await SholatAPIClient.shared.submitToDocs(
                     rawDocID: appState.googleDocsID,
                     tanggal: item.tanggal,
                     waktu: item.waktu,
                     jenisIbadah: item.jenisIbadah,
-                    catatan: appState.submitCatatan,
+                    catatan: cleanCatatan.isEmpty ? "Berjamaah di Masjid" : cleanCatatan,
                     jpegData: item.photo.jpegData,
                     fileName: item.photo.fileName
                 )

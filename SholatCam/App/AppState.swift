@@ -53,6 +53,8 @@ final class AppState {
     var submitPrayer: PrayerType = .dzuhur
     var submitReason: String = "Terdeteksi otomatis"
     var submitCatatan: String = "Berjamaah di Masjid"
+    var submitCatatanFromAI = false
+    var isAnalyzingSubmitCatatan = false
 
     // Batch Queue & Persistent Progress (survives tab switches)
     var batchItems: [BatchPhotoItem] = []
@@ -67,6 +69,8 @@ final class AppState {
     var toast: ToastBannerItem?
     private var toastTask: Task<Void, Never>?
     private var delayedSyncTask: Task<Void, Never>?
+    private var cameraCatatanTask: Task<Void, Never>?
+    private var submitCatatanEditedManually = false
     private var docsSyncGeneration = 0
     private var manualHistory: PrayerHistoryMap = [:]
 
@@ -350,31 +354,98 @@ final class AppState {
     }
 
     func handleCameraCaptured(_ photo: CapturedPhoto) {
+        cameraCatatanTask?.cancel()
         let detected = PrayerDetector.detectPrayerType(for: photo.capturedAt)
+        let canonical = detected.prayer.canonicalDocsKey
+        let initial = AppConstants.resolveInitialCatatan(suggested: nil, prayer: canonical)
+
         activeBatchID = nil
         activePhoto = photo
         submitHasExifDate = nil
         submitTanggal = PrayerDetector.formatDateInput(photo.capturedAt)
         submitWaktu = PrayerDetector.formatTimeInput(photo.capturedAt)
-        submitPrayer = detected.prayer.canonicalDocsKey
+        submitPrayer = canonical
         submitReason = detected.reason
+        submitCatatan = initial.catatan
+        submitCatatanFromAI = false
+        submitCatatanEditedManually = false
+        isAnalyzingSubmitCatatan = true
         Haptics.success()
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
             activeTab = .submit
         }
+
+        let photoID = photo.id
+        let jpegData = photo.jpegData
+        cameraCatatanTask = Task { [weak self] in
+            let ai = await SholatAPIClient.shared.analyzePhoto(jpegData: jpegData)
+            guard !Task.isCancelled, let self, self.activePhoto?.id == photoID else { return }
+            self.isAnalyzingSubmitCatatan = false
+            if let suggested = ai?.suggestedCatatan?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !suggested.isEmpty,
+               !self.submitCatatanEditedManually {
+                self.submitCatatan = suggested
+                self.submitCatatanFromAI = true
+            }
+        }
     }
 
     func selectBatchItemForSubmit(_ item: BatchPhotoItem) {
+        cameraCatatanTask?.cancel()
+        isAnalyzingSubmitCatatan = false
+        submitCatatanEditedManually = false
         activeBatchID = item.id
         activePhoto = item.photo
         submitHasExifDate = item.hasExifDate
         submitTanggal = item.tanggal
         submitWaktu = item.waktu
         submitPrayer = item.jenisIbadah.canonicalDocsKey
+        submitCatatan = item.catatan
+        submitCatatanFromAI = item.aiCatatanDetected
         submitReason = item.aiReason ?? item.detectionReason
         Haptics.light()
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
             activeTab = .submit
+        }
+    }
+
+    func cancelPendingCameraCatatanAnalysis() {
+        cameraCatatanTask?.cancel()
+        cameraCatatanTask = nil
+        isAnalyzingSubmitCatatan = false
+        submitCatatanEditedManually = true
+    }
+
+    func updateSubmitCatatan(_ nextCatatan: String) {
+        cameraCatatanTask?.cancel()
+        cameraCatatanTask = nil
+        isAnalyzingSubmitCatatan = false
+        submitCatatanEditedManually = true
+        submitCatatanFromAI = false
+        submitCatatan = nextCatatan
+        if let activeBatchID {
+            batchItems = batchItems.map { item in
+                guard item.id == activeBatchID else { return item }
+                var copy = item
+                copy.catatan = nextCatatan
+                copy.aiCatatanDetected = false
+                return copy
+            }
+        }
+    }
+
+    func updateBatchItemCatatan(id: UUID, catatan nextCatatan: String) {
+        batchItems = batchItems.map { item in
+            guard item.id == id else { return item }
+            var copy = item
+            copy.catatan = nextCatatan
+            copy.aiCatatanDetected = false
+            return copy
+        }
+        if activeBatchID == id {
+            submitCatatanEditedManually = true
+            submitCatatanFromAI = false
+            submitCatatan = nextCatatan
         }
     }
 

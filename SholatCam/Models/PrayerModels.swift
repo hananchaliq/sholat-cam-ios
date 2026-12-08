@@ -245,6 +245,7 @@ struct AIAnalysisResult: Codable, Equatable, Sendable {
     let detectedDate: String?
     let detectedTime: String?
     let jenisIbadah: String?
+    let suggestedCatatan: String?
     let locationText: String?
     let reason: String?
 }
@@ -255,6 +256,8 @@ struct BatchPhotoItem: Identifiable, Sendable {
     var tanggal: String
     var waktu: String
     var jenisIbadah: PrayerType
+    var catatan: String = "Berjamaah di Masjid"
+    var aiCatatanDetected: Bool = false
     var hasExifDate: Bool
     var aiReason: String?
     var detectionReason: String
@@ -283,9 +286,24 @@ enum AppConstants {
     static let catatanPresets: [String] = [
         "Berjamaah di Masjid",
         "Berjamaah di Mushola",
+        "Sholat di Tempat Kerja",
+        "Sholat di Kos",
         "Munfarid di Rumah",
         "Tadarus Al-Quran"
     ]
+
+    static func resolveInitialCatatan(
+        suggested: String?,
+        prayer: PrayerType
+    ) -> (catatan: String, fromAI: Bool) {
+        if let clean = suggested?.trimmingCharacters(in: .whitespacesAndNewlines), !clean.isEmpty {
+            return (clean, true)
+        }
+        if prayer == .ngajiBersama {
+            return ("Tadarus Al-Quran", false)
+        }
+        return ("Berjamaah di Masjid", false)
+    }
 
     static func extractDocsID(from raw: String) -> String {
         let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
