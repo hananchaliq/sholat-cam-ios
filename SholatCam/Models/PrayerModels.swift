@@ -246,6 +246,9 @@ struct AIAnalysisResult: Codable, Equatable, Sendable {
     let detectedTime: String?
     let jenisIbadah: String?
     let suggestedCatatan: String?
+    let catatanConfidence: String?
+    let photoQuality: String?
+    let qualityNote: String?
     let locationText: String?
     let reason: String?
 }
@@ -258,6 +261,9 @@ struct BatchPhotoItem: Identifiable, Sendable {
     var jenisIbadah: PrayerType
     var catatan: String = "Berjamaah di Masjid"
     var aiCatatanDetected: Bool = false
+    var aiCatatanConfidence: String? = nil
+    var aiPhotoQuality: String? = nil
+    var aiQualityNote: String? = nil
     var hasExifDate: Bool
     var aiReason: String?
     var detectionReason: String
@@ -265,6 +271,63 @@ struct BatchPhotoItem: Identifiable, Sendable {
     var isDuplicate: Bool
     var alreadySubmitted: Bool
     var sent: Bool
+}
+
+enum CatatanCategory: String, CaseIterable, Identifiable, Sendable {
+    case all
+    case masjid
+    case kerja
+    case rumah
+    case khusus
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .all: return "Semua"
+        case .masjid: return "Masjid"
+        case .kerja: return "Kerja & Sekolah"
+        case .rumah: return "Kos & Rumah"
+        case .khusus: return "Perjalanan"
+        case .custom: return "Custom"
+        }
+    }
+
+    var builtInItems: [String] {
+        switch self {
+        case .all:
+            return AppConstants.catatanPresets
+        case .masjid:
+            return [
+                "Berjamaah di Masjid",
+                "Berjamaah di Mushola",
+                "Sholat Jumat di Masjid",
+                "Munfarid di Masjid",
+                "Munfarid di Mushola"
+            ]
+        case .kerja:
+            return [
+                "Sholat di Tempat Kerja",
+                "Berjamaah di Tempat Kerja",
+                "Sholat di Sekolah / Madrasah",
+                "Sholat di Ruang Praktik / Lab"
+            ]
+        case .rumah:
+            return [
+                "Sholat di Kos",
+                "Munfarid di Rumah",
+                "Berjamaah di Rumah"
+            ]
+        case .khusus:
+            return [
+                "Sholat dalam Perjalanan (Musafir)",
+                "Tadarus Al-Quran"
+            ]
+        case .custom:
+            return []
+        }
+    }
 }
 
 struct ToastBannerItem: Identifiable, Equatable {
@@ -286,9 +349,17 @@ enum AppConstants {
     static let catatanPresets: [String] = [
         "Berjamaah di Masjid",
         "Berjamaah di Mushola",
+        "Sholat Jumat di Masjid",
+        "Munfarid di Masjid",
+        "Munfarid di Mushola",
         "Sholat di Tempat Kerja",
+        "Berjamaah di Tempat Kerja",
+        "Sholat di Sekolah / Madrasah",
+        "Sholat di Ruang Praktik / Lab",
         "Sholat di Kos",
         "Munfarid di Rumah",
+        "Berjamaah di Rumah",
+        "Sholat dalam Perjalanan (Musafir)",
         "Tadarus Al-Quran"
     ]
 
@@ -301,6 +372,9 @@ enum AppConstants {
         }
         if prayer == .ngajiBersama {
             return ("Tadarus Al-Quran", false)
+        }
+        if prayer == .shalatJumat {
+            return ("Sholat Jumat di Masjid", false)
         }
         return ("Berjamaah di Masjid", false)
     }

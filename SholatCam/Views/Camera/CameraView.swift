@@ -287,12 +287,30 @@ struct CameraView: View {
             }
             .padding(12)
 
-            // Shutter Flash Feedback
+            // 6-Blade Mechanical Aperture Shutter Snap + Flash
             if flashVisible {
-                Color.white
-                    .opacity(0.85)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                ZStack {
+                    Color.black.opacity(0.55)
+                    ZStack {
+                        Circle()
+                            .strokeBorder(palette.accent10, lineWidth: 3)
+                            .frame(width: 112, height: 112)
+                        ForEach(0..<6, id: \.self) { idx in
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color(hex: 0x061616).opacity(0.9))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(palette.accent10.opacity(0.7), lineWidth: 1.2)
+                                )
+                                .frame(width: 28, height: 42)
+                                .offset(y: -26)
+                                .rotationEffect(.degrees(Double(idx) * 60.0))
+                        }
+                    }
+                    Color.white.opacity(0.65)
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity.combined(with: .scale(scale: 1.18)))
             }
         }
         .aspectRatio(aspectRatio.numericRatio, contentMode: .fit)

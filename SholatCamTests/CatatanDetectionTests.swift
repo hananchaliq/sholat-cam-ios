@@ -2,18 +2,15 @@ import XCTest
 @testable import SholatCam
 
 final class CatatanDetectionTests: XCTestCase {
-    func testCatatanPresetsIncludeTempatKerjaAndKos() {
-        XCTAssertEqual(
-            AppConstants.catatanPresets,
-            [
-                "Berjamaah di Masjid",
-                "Berjamaah di Mushola",
-                "Sholat di Tempat Kerja",
-                "Sholat di Kos",
-                "Munfarid di Rumah",
-                "Tadarus Al-Quran"
-            ]
-        )
+    func testCatatanPresetsIncludeAll14CuratedOptions() {
+        XCTAssertEqual(AppConstants.catatanPresets.count, 14)
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Sholat di Tempat Kerja"))
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Berjamaah di Tempat Kerja"))
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Sholat di Kos"))
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Sholat Jumat di Masjid"))
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Sholat di Sekolah / Madrasah"))
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Sholat di Ruang Praktik / Lab"))
+        XCTAssertTrue(AppConstants.catatanPresets.contains("Sholat dalam Perjalanan (Musafir)"))
     }
 
     func testResolveInitialCatatanUsesAISuggestionWhenAvailable() {
@@ -25,6 +22,10 @@ final class CatatanDetectionTests: XCTestCase {
         XCTAssertEqual(kos.catatan, "Sholat di Kos")
         XCTAssertTrue(kos.fromAI)
 
+        let jumat = AppConstants.resolveInitialCatatan(suggested: nil, prayer: .shalatJumat)
+        XCTAssertEqual(jumat.catatan, "Sholat Jumat di Masjid")
+        XCTAssertFalse(jumat.fromAI)
+
         let ngaji = AppConstants.resolveInitialCatatan(suggested: nil, prayer: .ngajiBersama)
         XCTAssertEqual(ngaji.catatan, "Tadarus Al-Quran")
         XCTAssertFalse(ngaji.fromAI)
@@ -34,7 +35,7 @@ final class CatatanDetectionTests: XCTestCase {
         XCTAssertFalse(fallback.fromAI)
     }
 
-    func testAIAnalysisResultDecodesSuggestedCatatan() throws {
+    func testAIAnalysisResultDecodesSuggestedCatatanAndPhotoQuality() throws {
         let json = """
         {
           "isPrayerPhoto": true,
@@ -42,12 +43,39 @@ final class CatatanDetectionTests: XCTestCase {
           "detectedTime": "12:10",
           "jenisIbadah": "DZUHUR",
           "suggestedCatatan": "Sholat di Tempat Kerja",
+          "catatanConfidence": "high",
+          "photoQuality": "dark",
+          "qualityNote": "Pencahayaan ruangan cukup redup",
           "locationText": "Kantor PKL",
           "reason": "Sholat di ruang kerja"
         }
         """
         let decoded = try JSONDecoder().decode(AIAnalysisResult.self, from: Data(json.utf8))
         XCTAssertEqual(decoded.suggestedCatatan, "Sholat di Tempat Kerja")
+        XCTAssertEqual(decoded.catatanConfidence, "high")
+        XCTAssertEqual(decoded.photoQuality, "dark")
+        XCTAssertEqual(decoded.qualityNote, "Pencahayaan ruangan cukup redup")
+    }
+
+    @MainActor
+    func testCustomCatatanPresetsPersistInUserDefaults() {
+        let suiteName = "CatatanCustomTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Failed to create isolated UserDefaults suite")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let state1 = AppState(userDefaults: defaults)
+        state1.addCustomCatatanPreset("Sholat di Bengkel PKL")
+        state1.addCustomCatatanPreset("Berjamaah di Masjid") // Built-in ignored
+        XCTAssertEqual(state1.customCatatanPresets, ["Sholat di Bengkel PKL"])
+
+        let state2 = AppState(userDefaults: defaults)
+        XCTAssertEqual(state2.customCatatanPresets, ["Sholat di Bengkel PKL"])
+
+        state2.removeCustomCatatanPreset("Sholat di Bengkel PKL")
+        XCTAssertTrue(state2.customCatatanPresets.isEmpty)
     }
 
     @MainActor
@@ -91,14 +119,12 @@ final class CatatanDetectionTests: XCTestCase {
         XCTAssertEqual(state.submitCatatan, "Sholat di Kos")
         XCTAssertTrue(state.submitCatatanFromAI)
 
-        // Editing from SubmissionView updates the active batch item & clears AI badge
         state.updateSubmitCatatan("Sholat di Tempat Kerja")
         XCTAssertEqual(state.submitCatatan, "Sholat di Tempat Kerja")
         XCTAssertFalse(state.submitCatatanFromAI)
         XCTAssertEqual(state.batchItems.first?.catatan, "Sholat di Tempat Kerja")
         XCTAssertEqual(state.batchItems.first?.aiCatatanDetected, false)
 
-        // Editing inline from GalleryView updates active SubmissionView state
         state.updateBatchItemCatatan(id: batchItem.id, catatan: "Munfarid di Rumah")
         XCTAssertEqual(state.submitCatatan, "Munfarid di Rumah")
         XCTAssertFalse(state.submitCatatanFromAI)
@@ -130,7 +156,6 @@ final class CatatanDetectionTests: XCTestCase {
         XCTAssertTrue(state.isAnalyzingSubmitCatatan)
         XCTAssertEqual(state.submitTanggal, "2026-11-12")
 
-        // User chooses shortcut immediately -> cancels pending analysis & keeps date intact
         state.updateSubmitCatatan("Sholat di Kos")
         XCTAssertFalse(state.isAnalyzingSubmitCatatan)
         XCTAssertEqual(state.submitCatatan, "Sholat di Kos")

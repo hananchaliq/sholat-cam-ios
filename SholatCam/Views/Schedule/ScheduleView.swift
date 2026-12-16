@@ -15,6 +15,8 @@ struct ScheduleView: View {
     }
 
     @State private var showDatePickerSheet = false
+    @State private var showQiblaSheet = false
+    @State private var showRecapSheet = false
     @State private var schedulingAdzan = false
     @State private var deleteTarget: DeleteDocsTarget?
     @Namespace private var calendarNS
@@ -56,6 +58,24 @@ struct ScheduleView: View {
                     wajibSection
                         .id("wajib-section")
                     sunnahSection
+                    if wajibDoneCount >= wajibItems.count && wajibItems.count >= 5 {
+                        CelebrationBurstView(
+                            palette: palette,
+                            title: "MasyaAllah! 5/5 Sholat Wajib Lengkap!",
+                            subtitle: PrayerDetector.formatReadableIndonesianDate(appState.selectedDate)
+                        )
+                    }
+                    IbadahHeatmapCard(
+                        history: appState.history,
+                        selectedDate: appState.selectedDate,
+                        palette: palette,
+                        onSelectDate: { ymd in
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                appState.selectedDate = ymd
+                            }
+                        },
+                        onOpenRecapCard: { showRecapSheet = true }
+                    )
                     docsAndAdzanCard
                 }
                 .padding(.horizontal, 16)
@@ -68,6 +88,19 @@ struct ScheduleView: View {
             }
             .sheet(isPresented: $showDatePickerSheet) {
                 datePickerSheet
+            }
+            .sheet(isPresented: $showQiblaSheet) {
+                QiblaCompassSheet(palette: palette)
+            }
+            .sheet(isPresented: $showRecapSheet) {
+                RecapCardSheet(
+                    history: appState.history,
+                    studentName: appState.profile.namaSiswa,
+                    palette: palette,
+                    onSaved: { msg in
+                        appState.showToast(.info, msg)
+                    }
+                )
             }
             .alert(
                 "Hapus dari Google Docs?",
@@ -97,7 +130,10 @@ struct ScheduleView: View {
                     }
                 }
             } message: { target in
-                let timePart = (target.waktu.map { !$0.isEmpty && $0 != "--:--" } == true) ? " pukul \(target.waktu!)" : ""
+                let timePart: String = {
+                    guard let w = target.waktu, !w.isEmpty, w != "--:--" else { return "" }
+                    return " pukul \(w)"
+                }()
                 Text("Baris \(target.label) (\(target.readableDate)\(timePart)) di tab \(target.tabName) beserta fotonya akan dihapus permanen. Nomor urut (1, 2, 3...) & lebar kolom tabel dirapikan otomatis.")
             }
             .onAppear {
@@ -177,10 +213,11 @@ struct ScheduleView: View {
         TimelineView(.periodic(from: .now, by: 1.0)) { context in
             let now = context.date
             let nextInfo = appState.selectedDate == todayYMD ? computeNextPrayer(now: now) : nil
+            let arcSnapshot = CelestialArcSnapshot.compute(now: now, times: appState.dailyTimes)
 
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 // Top Telemetry Row
-                HStack {
+                HStack(spacing: 8) {
                     HStack(spacing: 7) {
                         Circle()
                             .fill(Color(hex: 0x34D399))
@@ -188,9 +225,32 @@ struct ScheduleView: View {
                         Text(appState.dailyTimes.sourceLabel)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.85))
+                            .lineLimit(1)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 4)
+
+                    Button {
+                        Haptics.light()
+                        showQiblaSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "safari.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(palette.accent10)
+                            Text("Kiblat")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule()
+                                .fill(Color.white.opacity(0.12))
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
+                        )
+                    }
+                    .buttonStyle(.plain)
 
                     Text("\(PrayerDetector.formatTimeInput(now)) \(NotificationScheduler.localZoneLabel)")
                         .font(.system(size: 11.5, weight: .bold, design: .monospaced))
@@ -243,6 +303,9 @@ struct ScheduleView: View {
                         .foregroundStyle(Color.white.opacity(0.62))
                         .padding(.top, 2)
                 }
+
+                // Celestial Solar / Lunar Trajectory Arc
+                CelestialArcView(snapshot: arcSnapshot)
 
                 // 5-Segment Horizontal Wajib Meter + 3 Sunnah Chips
                 VStack(alignment: .leading, spacing: 12) {
@@ -354,6 +417,17 @@ struct ScheduleView: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .fill(palette.heroGradient)
+
+                    // Sky-Aware Atmospheric Radial Tint
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [arcSnapshot.phase.tintColor, Color.clear],
+                                center: UnitPoint(x: 0.88, y: 0.08),
+                                startRadius: 12,
+                                endRadius: 260
+                            )
+                        )
 
                     // Architectural subtle grid overlay
                     Canvas { ctx, size in

@@ -9,7 +9,30 @@ struct SubmissionView: View {
     @State private var statusBanner: (isError: Bool, text: String)?
     @State private var showLightbox = false
     @State private var photoSavedToLibrary = false
+    @State private var selectedCatatanCategory: CatatanCategory = .all
+    @State private var showCustomShortcutInput = false
+    @State private var customShortcutDraft = ""
     @Namespace private var prayerPillNS
+    @Namespace private var catatanTabNS
+
+    private var visibleCatatanPresets: [String] {
+        switch selectedCatatanCategory {
+        case .all:
+            return appState.customCatatanPresets + AppConstants.catatanPresets
+        case .custom:
+            return appState.customCatatanPresets
+        default:
+            return selectedCatatanCategory.builtInItems
+        }
+    }
+
+    private var availableCatatanCategories: [CatatanCategory] {
+        var list: [CatatanCategory] = [.all, .masjid, .kerja, .rumah, .khusus]
+        if !appState.customCatatanPresets.isEmpty {
+            list.append(.custom)
+        }
+        return list
+    }
 
     private var palette: ThemePalette { appState.palette }
 
@@ -36,6 +59,10 @@ struct SubmissionView: View {
                     caption: "\(appState.submitPrayer.docsTabName) · \(appState.submitTanggal) \(appState.submitWaktu)"
                 )
             }
+        }
+        .onChange(of: appState.activePhoto?.id) { _, _ in
+            photoSavedToLibrary = false
+            statusBanner = nil
         }
     }
 
@@ -309,9 +336,9 @@ struct SubmissionView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 6) {
-                        Text("Catatan Kolom Docs")
+                        Text("Keterangan / Catatan (\(AppConstants.catatanPresets.count + appState.customCatatanPresets.count))")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(palette.textMuted)
 
@@ -322,7 +349,7 @@ struct SubmissionView: View {
                                 ProgressView()
                                     .scaleEffect(0.65)
                                     .tint(palette.accent10)
-                                Text("AI membaca situasi...")
+                                Text("AI membaca...")
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(palette.textMuted)
                             }
@@ -330,7 +357,7 @@ struct SubmissionView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "sparkles")
                                     .font(.system(size: 9.5, weight: .bold))
-                                Text("Terdeteksi AI")
+                                Text(appState.submitCatatanConfidence == "high" ? "AI · Akurat" : "Terdeteksi AI")
                                     .font(.system(size: 10.5, weight: .bold))
                             }
                             .foregroundStyle(palette.accent10)
@@ -338,31 +365,53 @@ struct SubmissionView: View {
                             .padding(.vertical, 3)
                             .background(Capsule().fill(palette.accentSoft))
                         }
+
+                        Button {
+                            Haptics.light()
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                showCustomShortcutInput.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text("Shortcut")
+                                    .font(.system(size: 10.5, weight: .bold))
+                            }
+                            .foregroundStyle(palette.textSecondary)
+                            .padding(.horizontal, 8)
+                            .frame(height: 26)
+                            .background(
+                                Capsule()
+                                    .fill(palette.base60)
+                                    .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
 
+                    // Category Filter Tabs
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(AppConstants.catatanPresets, id: \.self) { preset in
-                                let active = appState.submitCatatan == preset
+                        HStack(spacing: 4) {
+                            ForEach(availableCatatanCategories) { cat in
+                                let active = selectedCatatanCategory == cat
                                 Button {
                                     Haptics.selection()
-                                    appState.updateSubmitCatatan(preset)
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                                        selectedCatatanCategory = cat
+                                    }
                                 } label: {
-                                    Text(preset)
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                        .foregroundStyle(active ? palette.accent10 : palette.textMuted)
+                                    Text(cat == .custom ? "Custom (\(appState.customCatatanPresets.count))" : cat.label)
+                                        .font(.system(size: 10.5, weight: .bold))
+                                        .foregroundStyle(active ? palette.accentForeground : palette.textMuted)
                                         .padding(.horizontal, 10)
-                                        .frame(minHeight: 34)
+                                        .frame(height: 28)
                                         .background {
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .fill(active ? palette.accentSoft : palette.base60)
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .strokeBorder(
-                                                            active ? palette.accent10.opacity(0.45) : palette.borderSubtle,
-                                                            lineWidth: 1
-                                                        )
-                                                )
+                                            if active {
+                                                Capsule()
+                                                    .fill(palette.accent10)
+                                                    .matchedGeometryEffect(id: "catatan-cat-pill", in: catatanTabNS)
+                                            }
                                         }
                                 }
                                 .buttonStyle(.plain)
@@ -370,8 +419,98 @@ struct SubmissionView: View {
                         }
                     }
 
+                    // Inline Custom Shortcut Creator
+                    if showCustomShortcutInput {
+                        HStack(spacing: 8) {
+                            TextField("Misal: Sholat di Bengkel PKL...", text: $customShortcutDraft)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(palette.textPrimary)
+                                .padding(.horizontal, 10)
+                                .frame(height: 36)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(palette.base60)
+                                )
+                            Button("Simpan") {
+                                let clean = customShortcutDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard clean.count >= 2 else { return }
+                                Haptics.success()
+                                appState.addCustomCatatanPreset(clean)
+                                appState.updateSubmitCatatan(clean)
+                                customShortcutDraft = ""
+                                showCustomShortcutInput = false
+                            }
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(palette.accentForeground)
+                            .padding(.horizontal, 12)
+                            .frame(height: 36)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.accent10))
+                            .buttonStyle(.plain)
+                        }
+                        .padding(8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(palette.accentSoft)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(palette.accent10.opacity(0.4), lineWidth: 1)
+                                )
+                        )
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(visibleCatatanPresets, id: \.self) { preset in
+                                let active = appState.submitCatatan == preset
+                                let isCustom = appState.customCatatanPresets.contains(preset)
+                                HStack(spacing: 4) {
+                                    Button {
+                                        Haptics.selection()
+                                        appState.updateSubmitCatatan(preset)
+                                    } label: {
+                                        Text(preset)
+                                            .font(.system(size: 11.5, weight: .semibold))
+                                            .foregroundStyle(active ? palette.accent10 : palette.textMuted)
+                                            .padding(.leading, 10)
+                                            .padding(.trailing, isCustom ? 4 : 10)
+                                            .frame(minHeight: 34)
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    if isCustom {
+                                        Button {
+                                            Haptics.light()
+                                            appState.removeCustomCatatanPreset(preset)
+                                            if appState.customCatatanPresets.isEmpty && selectedCatatanCategory == .custom {
+                                                selectedCatatanCategory = .all
+                                            }
+                                        } label: {
+                                            Image(systemName: "xmark")
+                                                .font(.system(size: 9, weight: .bold))
+                                                .foregroundStyle(palette.textMuted)
+                                                .frame(width: 22, height: 22)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .padding(.trailing, 4)
+                                    }
+                                }
+                                .background {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(active ? palette.accentSoft : palette.base60)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(
+                                                    active ? palette.accent10.opacity(0.45) : palette.borderSubtle,
+                                                    lineWidth: 1
+                                                )
+                                        )
+                                }
+                            }
+                        }
+                    }
+
                     TextField(
-                        "Contoh: Sholat di Tempat Kerja / Sholat di Kos",
+                        "Contoh: Sholat di Tempat Kerja / Sholat di Kos / Musafir",
                         text: Binding(
                             get: { appState.submitCatatan },
                             set: { appState.updateSubmitCatatan($0) }
@@ -397,6 +536,31 @@ struct SubmissionView: View {
 
             // Section 3: Primary Submit Action
             VStack(spacing: 12) {
+                if let quality = appState.submitPhotoQuality, quality != "good" {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.warning)
+                        Text(
+                            appState.submitQualityNote ?? (
+                                quality == "dark"
+                                    ? "AI: Foto tampak cukup gelap. Pastikan bukti ibadah jelas."
+                                    : quality == "blurry"
+                                        ? "AI: Foto tampak agak buram. Tetap bisa dikirim atau foto ulang."
+                                        : "AI: Foto kurang menyerupai dokumentasi ibadah — cek kembali sebelum kirim."
+                            )
+                        )
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(palette.warning)
+                        Spacer()
+                    }
+                    .padding(11)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(palette.warning.opacity(0.14))
+                    )
+                }
+
                 if alreadyRecorded {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.seal.fill")
@@ -441,15 +605,19 @@ struct SubmissionView: View {
                 .disabled(isSubmitting)
 
                 if let status = statusBanner {
-                    Text(status.text)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(status.isError ? palette.danger : palette.success)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(status.isError ? palette.dangerSoft : palette.successSoft)
-                        )
+                    if status.isError {
+                        Text(status.text)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.danger)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(palette.dangerSoft)
+                            )
+                    } else {
+                        CelebrationBurstView(palette: palette, title: status.text)
+                    }
                 }
 
                 Text("Foto langsung masuk ke tab \(appState.submitPrayer.docsTabName) (urut tanggal lama → baru), lalu file sementara cloud otomatis dihapus.")

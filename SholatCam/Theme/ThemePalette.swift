@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
+    case emeraldSanctuary = "emerald-sanctuary"
     case nocturneGold = "nocturne-gold"
     case porcelainCobalt = "porcelain-cobalt"
     case obsidianBronze = "obsidian-bronze"
@@ -10,6 +11,7 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var label: String {
         switch self {
+        case .emeraldSanctuary: return "Emerald Sanctuary"
         case .nocturneGold: return "Nocturne Gold"
         case .porcelainCobalt: return "Porcelain Cobalt"
         case .obsidianBronze: return "Obsidian Bronze"
@@ -19,6 +21,7 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var subtitle: String {
         switch self {
+        case .emeraldSanctuary: return "60% Deep Pine · 30% Forest Glass · 10% Satin Gold"
         case .nocturneGold: return "60% Navy · 30% Slate · 10% Brass Gold"
         case .porcelainCobalt: return "60% Porcelain · 30% White · 10% Cobalt"
         case .obsidianBronze: return "60% Obsidian · 30% Zinc · 10% Champagne"
@@ -28,7 +31,7 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var isDark: Bool {
         switch self {
-        case .nocturneGold, .obsidianBronze: return true
+        case .emeraldSanctuary, .nocturneGold, .obsidianBronze: return true
         case .porcelainCobalt, .stoneTeal: return false
         }
     }
@@ -39,6 +42,32 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var palette: ThemePalette {
         switch self {
+        case .emeraldSanctuary:
+            return ThemePalette(
+                base60: Color(hex: 0x061616),
+                surface30: Color(hex: 0x0D2524),
+                elevated: Color(hex: 0x143432),
+                accent10: Color(hex: 0xE5B964),
+                accentForeground: Color(hex: 0x130E04),
+                accentSoft: Color(hex: 0xE5B964).opacity(0.16),
+                textPrimary: Color(hex: 0xF2F9F7),
+                textSecondary: Color(hex: 0xBED8D3),
+                textMuted: Color(hex: 0x7DA19A),
+                borderSubtle: Color(hex: 0xD6F0EA).opacity(0.10),
+                borderStrong: Color(hex: 0xD6F0EA).opacity(0.20),
+                separator: Color(hex: 0xD6F0EA).opacity(0.085),
+                fill: Color(hex: 0xE6F4F1).opacity(0.065),
+                success: Color(hex: 0x34D399),
+                successSoft: Color(hex: 0x34D399).opacity(0.15),
+                successForeground: Color(hex: 0x03150E),
+                danger: Color(hex: 0xF87171),
+                dangerSoft: Color(hex: 0xEF4444).opacity(0.16),
+                warning: Color(hex: 0xFBBF24),
+                heroStart: Color(hex: 0x103230),
+                heroEnd: Color(hex: 0x061414),
+                heroBorder: Color(hex: 0xE5B964).opacity(0.30),
+                isDark: true
+            )
         case .nocturneGold:
             return ThemePalette(
                 base60: Color(hex: 0x0B101B),
@@ -178,6 +207,59 @@ struct ThemePalette {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
+    }
+}
+
+enum SkyPhase: String, Sendable {
+    case subuh
+    case dhuha
+    case dzuhur
+    case ashar
+    case maghrib
+    case isya
+
+    var label: String {
+        switch self {
+        case .subuh: return "Fajar Subuh"
+        case .dhuha: return "Pagi Dhuha"
+        case .dzuhur: return "Siang Dzuhur"
+        case .ashar: return "Sore Ashar"
+        case .maghrib: return "Senja Maghrib"
+        case .isya: return "Malam Isya"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .subuh: return "Langit fajar tenang"
+        case .dhuha: return "Cahaya pagi cerah"
+        case .dzuhur: return "Puncak matahari"
+        case .ashar: return "Cahaya sore hangat"
+        case .maghrib: return "Ufuk tembaga senja"
+        case .isya: return "Keheningan malam"
+        }
+    }
+
+    var arcColor: Color {
+        switch self {
+        case .subuh: return Color(hex: 0x8BB8FF)
+        case .dhuha: return Color(hex: 0xF2C97D)
+        case .dzuhur: return Color(hex: 0x7CE0CC)
+        case .ashar: return Color(hex: 0xE5B964)
+        case .maghrib: return Color(hex: 0xE59572)
+        case .isya: return Color(hex: 0xE5B964)
+        }
+    }
+
+    var tintColor: Color {
+        switch self {
+        case .subuh: return Color(hex: 0x6394E0).opacity(0.24)
+        case .dhuha: return Color(hex: 0xEBC472).opacity(0.20)
+        case .dzuhur: return Color(hex: 0x7DD3C0).opacity(0.18)
+        case .ashar: return Color(hex: 0xE5B964).opacity(0.22)
+        case .maghrib: return Color(hex: 0xD97757).opacity(0.24)
+        case .isya: return Color(hex: 0xE5B964).opacity(0.16)
+        }
     }
 }
 

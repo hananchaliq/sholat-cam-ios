@@ -462,7 +462,7 @@ struct GalleryView: View {
                     }
 
                     Menu {
-                        ForEach(AppConstants.catatanPresets, id: \.self) { preset in
+                        ForEach(appState.customCatatanPresets + AppConstants.catatanPresets, id: \.self) { preset in
                             Button(preset) {
                                 Haptics.selection()
                                 appState.updateBatchItemCatatan(id: item.id, catatan: preset)
@@ -495,6 +495,14 @@ struct GalleryView: View {
 
                 // Status badges
                 HStack(spacing: 6) {
+                    if let quality = item.aiPhotoQuality, quality != "good" {
+                        Text(quality == "dark" ? "Foto Gelap" : quality == "blurry" ? "Buram" : "Cek Foto")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.warning)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(palette.warning.opacity(0.16)))
+                    }
                     if item.alreadySubmitted {
                         Label("Sudah di Docs", systemImage: "checkmark.circle.fill")
                             .font(.system(size: 10, weight: .bold))
@@ -637,6 +645,9 @@ struct GalleryView: View {
                         jenisIbadah: finalPrayer,
                         catatan: resolvedCatatan.catatan,
                         aiCatatanDetected: resolvedCatatan.fromAI,
+                        aiCatatanConfidence: ai?.catatanConfidence,
+                        aiPhotoQuality: ai?.photoQuality,
+                        aiQualityNote: ai?.qualityNote,
                         hasExifDate: exif.hasExifDate,
                         aiReason: ai?.reason,
                         detectionReason: fallbackDetected.reason,

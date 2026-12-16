@@ -54,7 +54,15 @@ final class AppState {
     var submitReason: String = "Terdeteksi otomatis"
     var submitCatatan: String = "Berjamaah di Masjid"
     var submitCatatanFromAI = false
+    var submitCatatanConfidence: String?
+    var submitPhotoQuality: String?
+    var submitQualityNote: String?
     var isAnalyzingSubmitCatatan = false
+
+    // User-created custom catatan shortcuts (persisted in UserDefaults)
+    var customCatatanPresets: [String] = [] {
+        didSet { saveCustomCatatanPresets() }
+    }
 
     // Batch Queue & Persistent Progress (survives tab switches)
     var batchItems: [BatchPhotoItem] = []
@@ -77,6 +85,7 @@ final class AppState {
     private let defaults: UserDefaults
     private static let themeKey = "sholatcam_ios_theme_v1"
     static let aspectRatioKey = "sholatcam_ios_camera_aspect_ratio_v1"
+    static let customCatatanKey = "sholatcam_ios_custom_catatan_v2"
     private static let profileKey = "sholatcam_ios_profile_v1"
     private static let docsKey = "sholatcam_ios_docs_id_v1"
     private static let manualHistoryKey = "sholatcam_ios_manual_history_v1"
@@ -89,7 +98,7 @@ final class AppState {
            let savedTheme = AppThemeID(rawValue: raw) {
             self.themeID = savedTheme
         } else {
-            self.themeID = .nocturneGold
+            self.themeID = .emeraldSanctuary
         }
 
         if let rawAspect = userDefaults.string(forKey: Self.aspectRatioKey),
@@ -113,6 +122,10 @@ final class AppState {
            let savedManual = try? JSONDecoder().decode(PrayerHistoryMap.self, from: mData) {
             self.manualHistory = savedManual
             self.history = savedManual
+        }
+
+        if let savedCustom = userDefaults.stringArray(forKey: Self.customCatatanKey) {
+            self.customCatatanPresets = savedCustom
         }
 
         let detected = PrayerDetector.detectPrayerType(for: Date())
@@ -368,6 +381,9 @@ final class AppState {
         submitReason = detected.reason
         submitCatatan = initial.catatan
         submitCatatanFromAI = false
+        submitCatatanConfidence = nil
+        submitPhotoQuality = nil
+        submitQualityNote = nil
         submitCatatanEditedManually = false
         isAnalyzingSubmitCatatan = true
         Haptics.success()
@@ -381,11 +397,16 @@ final class AppState {
             let ai = await SholatAPIClient.shared.analyzePhoto(jpegData: jpegData)
             guard !Task.isCancelled, let self, self.activePhoto?.id == photoID else { return }
             self.isAnalyzingSubmitCatatan = false
+            if let quality = ai?.photoQuality {
+                self.submitPhotoQuality = quality
+                self.submitQualityNote = ai?.qualityNote
+            }
             if let suggested = ai?.suggestedCatatan?.trimmingCharacters(in: .whitespacesAndNewlines),
                !suggested.isEmpty,
                !self.submitCatatanEditedManually {
                 self.submitCatatan = suggested
                 self.submitCatatanFromAI = true
+                self.submitCatatanConfidence = ai?.catatanConfidence
             }
         }
     }
@@ -402,6 +423,9 @@ final class AppState {
         submitPrayer = item.jenisIbadah.canonicalDocsKey
         submitCatatan = item.catatan
         submitCatatanFromAI = item.aiCatatanDetected
+        submitCatatanConfidence = item.aiCatatanConfidence
+        submitPhotoQuality = item.aiPhotoQuality
+        submitQualityNote = item.aiQualityNote
         submitReason = item.aiReason ?? item.detectionReason
         Haptics.light()
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
@@ -490,6 +514,24 @@ final class AppState {
         if let encoded = try? JSONEncoder().encode(profile) {
             defaults.set(encoded, forKey: Self.profileKey)
         }
+    }
+
+    func addCustomCatatanPreset(_ raw: String) {
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.count >= 2 && clean.count <= 64 else { return }
+        let builtInLower = Set(AppConstants.catatanPresets.map { $0.lowercased() })
+        guard !builtInLower.contains(clean.lowercased()) else { return }
+        var filtered = customCatatanPresets.filter { $0.lowercased() != clean.lowercased() }
+        filtered.insert(clean, at: 0)
+        customCatatanPresets = Array(filtered.prefix(12))
+    }
+
+    func removeCustomCatatanPreset(_ target: String) {
+        customCatatanPresets = customCatatanPresets.filter { $0.lowercased() != target.lowercased() }
+    }
+
+    private func saveCustomCatatanPresets() {
+        defaults.set(customCatatanPresets, forKey: Self.customCatatanKey)
     }
 
     private func saveManualHistory() {
