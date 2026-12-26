@@ -150,18 +150,23 @@ private struct RootContainerView: View {
             VStack(spacing: 0) {
                 topGlassBar
 
-                // Active Screen
-                Group {
-                    switch appState.activeTab {
-                    case .schedule:
-                        ScheduleView()
-                    case .camera:
+                // Active Screen (keep Schedule, Gallery, Submission mounted so tab switching never resets scan/upload)
+                ZStack {
+                    ScheduleView()
+                        .opacity(appState.activeTab == .schedule ? 1 : 0)
+                        .allowsHitTesting(appState.activeTab == .schedule)
+
+                    if appState.activeTab == .camera {
                         CameraView()
-                    case .gallery:
-                        GalleryView()
-                    case .submit:
-                        SubmissionView()
                     }
+
+                    GalleryView()
+                        .opacity(appState.activeTab == .gallery ? 1 : 0)
+                        .allowsHitTesting(appState.activeTab == .gallery)
+
+                    SubmissionView()
+                        .opacity(appState.activeTab == .submit ? 1 : 0)
+                        .allowsHitTesting(appState.activeTab == .submit)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

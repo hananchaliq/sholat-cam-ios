@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftUI
 import UIKit
+import UserNotifications
 
 struct GalleryView: View {
     @Environment(AppState.self) private var appState
@@ -690,6 +691,24 @@ struct GalleryView: View {
         appState.batchErrorMessage = nil
         var sentCount = 0
 
+        var bgTaskId: UIBackgroundTaskIdentifier = .invalid
+        bgTaskId = await MainActor.run {
+            UIApplication.shared.beginBackgroundTask(withName: "SholatCamBatchUpload") {
+                if bgTaskId != .invalid {
+                    UIApplication.shared.endBackgroundTask(bgTaskId)
+                    bgTaskId = .invalid
+                }
+            }
+        }
+        defer {
+            if bgTaskId != .invalid {
+                let idToEnd = bgTaskId
+                Task { @MainActor in
+                    UIApplication.shared.endBackgroundTask(idToEnd)
+                }
+            }
+        }
+
         for (idx, item) in targets.enumerated() {
             appState.batchSendingStatus = (idx + 1, targets.count, "\(item.jenisIbadah.docsTabName) · \(item.tanggal)")
             do {
@@ -719,6 +738,12 @@ struct GalleryView: View {
             await appState.refreshDocsHistory(notify: false)
             Haptics.success()
             appState.showToast(.success, "\(sentCount) foto berhasil dikirim urut (lama → baru) ke Docs!")
+            let content = UNMutableNotificationContent()
+            content.title = "SholatCam"
+            content.body = "\(sentCount) foto sholat berhasil dikirim ke Google Docs!"
+            content.sound = .default
+            let req = UNNotificationRequest(identifier: "sholatcam-upload-\(Date().timeIntervalSince1970)", content: content, trigger: nil)
+            try? await UNUserNotificationCenter.current().add(req)
         }
     }
 }
