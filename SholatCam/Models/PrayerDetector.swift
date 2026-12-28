@@ -20,11 +20,11 @@ enum PrayerDetector {
         // Calendar.weekday: 1 = Sunday ... 6 = Friday
         let isFriday = comps.weekday == 6
 
-        if minutes >= 60 && minutes < 255 {
-            return PrayerDetectionResult(prayer: .tahajud, reason: "Rentang waktu 01:00 – 04:14")
+        if minutes >= 60 && minutes < 210 {
+            return PrayerDetectionResult(prayer: .tahajud, reason: "Rentang waktu 01:00 – 03:29")
         }
-        if minutes >= 255 && minutes < 360 {
-            return PrayerDetectionResult(prayer: .subuh, reason: "Rentang waktu 04:15 – 05:59")
+        if minutes >= 210 && minutes < 360 {
+            return PrayerDetectionResult(prayer: .subuh, reason: "Rentang waktu 03:30 – 05:59")
         }
         if minutes >= 360 && minutes < 675 {
             return PrayerDetectionResult(prayer: .dhuha, reason: "Rentang waktu 06:00 – 11:14")
