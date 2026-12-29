@@ -254,45 +254,46 @@ enum WatermarkRenderer {
                 cg.fill(mapRect)
                 UIColor.white.withAlphaComponent(0.14).setStroke()
                 cg.setLineWidth(1)
-                let step = mapSize / 4
+                let step = mapW / 4
                 for i in 1..<4 {
                     cg.move(to: CGPoint(x: mapX + CGFloat(i) * step, y: mapY))
-                    cg.addLine(to: CGPoint(x: mapX + CGFloat(i) * step, y: mapY + mapSize))
+                    cg.addLine(to: CGPoint(x: mapX + CGFloat(i) * step, y: mapY + mapH))
                     cg.move(to: CGPoint(x: mapX, y: mapY + CGFloat(i) * step))
-                    cg.addLine(to: CGPoint(x: mapX + mapSize, y: mapY + CGFloat(i) * step))
+                    cg.addLine(to: CGPoint(x: mapX + mapW, y: mapY + CGFloat(i) * step))
                 }
                 cg.strokePath()
             }
-            let pinRadius = mapSize * 0.11
-            let pinCenter = CGPoint(x: mapRect.midX, y: mapRect.midY)
-            UIColor.systemRed.setFill()
+            // Teardrop GPS pin with tip at exact center (mapRect.midX, mapRect.midY)
+            let pinSize = mapW * 0.28
+            let cx = mapRect.midX
+            let cy = mapRect.midY
+            let headY = cy - pinSize * 0.68
+            let pinPath = UIBezierPath()
+            pinPath.addArc(withCenter: CGPoint(x: cx, y: headY), radius: pinSize * 0.34, startAngle: .pi, endAngle: 0, clockwise: true)
+            pinPath.addCurve(to: CGPoint(x: cx, y: cy), controlPoint1: CGPoint(x: cx + pinSize * 0.34, y: cy - pinSize * 0.41), controlPoint2: CGPoint(x: cx, y: cy))
+            pinPath.addCurve(to: CGPoint(x: cx - pinSize * 0.34, y: headY), controlPoint1: CGPoint(x: cx, y: cy), controlPoint2: CGPoint(x: cx - pinSize * 0.34, y: cy - pinSize * 0.41))
+            pinPath.close()
+            UIColor(red: 239/255, green: 68/255, blue: 68/255, alpha: 1).setFill()
             UIColor.white.setStroke()
-            let pinCircle = UIBezierPath(
-                arcCenter: pinCenter,
-                radius: pinRadius,
-                startAngle: 0,
-                endAngle: .pi * 2,
-                clockwise: true
-            )
-            pinCircle.lineWidth = max(2, mapSize * 0.025)
-            pinCircle.fill()
-            pinCircle.stroke()
+            pinPath.lineWidth = max(1.5, pinSize * 0.12)
+            pinPath.fill()
+            pinPath.stroke()
+            UIColor(red: 127/255, green: 29/255, blue: 29/255, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: cx - pinSize * 0.12, y: headY - pinSize * 0.12, width: pinSize * 0.24, height: pinSize * 0.24)).fill()
             cg.restoreGState()
 
-            UIColor.white.withAlphaComponent(0.55).setStroke()
-            mapPath.lineWidth = max(1.5, size.width * 0.002)
-            mapPath.stroke()
-
-            // 5. Right Metadata Text Block (width-aware sizing so timestamp never truncates)
-            let textX = mapRect.maxX + round(pad * 0.7)
-            let textMaxW = cardRect.maxX - textX - round(pad * 0.55)
-            let titleSize = max(13, round(min(cardH * 0.135, textMaxW * 0.052)))
-            let bodySize = max(10, round(min(cardH * 0.09, textMaxW * 0.036)))
+            // 5. Right Metadata Text Block (compact & never overflows bottom)
+            let textX = cardX + round(pad * 0.65)
+            let textMaxW = rightCardW - round(pad * 1.3)
+            let titleSize = max(13, round(cardH * 0.132))
+            let bodySize = max(9, round(cardH * 0.088))
 
             let titleStyle = NSMutableParagraphStyle()
-            titleStyle.lineBreakMode = .byTruncatingTail
+            titleStyle.lineBreakMode = .byWordWrapping
             let bodyStyle = NSMutableParagraphStyle()
             bodyStyle.lineBreakMode = .byTruncatingTail
+            let addrStyle = NSMutableParagraphStyle()
+            addrStyle.lineBreakMode = .byWordWrapping
 
             let shadow = makeTextShadow()
             let titleAttrs: [NSAttributedString.Key: Any] = [
@@ -304,7 +305,7 @@ enum WatermarkRenderer {
             let bodyAttrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: bodySize, weight: .medium),
                 .foregroundColor: UIColor.white.withAlphaComponent(0.96),
-                .paragraphStyle: bodyStyle,
+                .paragraphStyle: addrStyle,
                 .shadow: shadow
             ]
             let monoAttrs: [NSAttributedString.Key: Any] = [
@@ -323,29 +324,29 @@ enum WatermarkRenderer {
                 coordsText = "Lat -, Long -"
             }
             let timestampText = PrayerDetector.formatWatermarkTimestamp(capturedAt)
-            let noteText = "Note : \(note)"
+            let noteText = "Note : \(safeNote)"
 
-            var cursorY = cardY + round(pad * 0.55)
+            var cursorY = cardY + round(cardH * 0.075)
             (regionText as NSString).draw(
-                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: titleSize * 1.35),
+                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: titleSize * 2.3),
                 withAttributes: titleAttrs
             )
-            cursorY += titleSize * 1.32
+            cursorY += titleSize * 2.28
 
             (addrText as NSString).draw(
-                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 2.5),
+                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 2.38),
                 withAttributes: bodyAttrs
             )
-            cursorY += bodySize * 2.45
+            cursorY += bodySize * 2.36
 
             (coordsText as NSString).draw(
-                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.35),
+                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.2),
                 withAttributes: monoAttrs
             )
-            cursorY += bodySize * 1.32
+            cursorY += bodySize * 1.2
 
             (timestampText as NSString).draw(
-                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.35),
+                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.2),
                 withAttributes: monoAttrs
             )
             cursorY += bodySize * 1.32
