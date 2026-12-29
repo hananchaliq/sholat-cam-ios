@@ -167,7 +167,7 @@ enum WatermarkRenderer {
             let pad = round(size.width * 0.025)
             // Keep card height bounded relative to width so 9:16 watermark text never clips/truncates
             let cardW = size.width - pad * 2
-            let cardH = round(cardW * 0.285)
+            let cardH = round(cardW * 0.305)
             let mapH = cardH
             let mapW = round(cardW * 0.245)
             let gap = round(pad * 0.6)
