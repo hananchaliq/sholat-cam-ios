@@ -25,7 +25,7 @@ enum WatermarkRenderer {
                 location: location,
                 capturedAt: capturedAt,
                 note: note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? "Captured by GPS Map Hanan"
+                    ? "Captured by GPS Map Camera"
                     : note
             )
         } else {
@@ -206,7 +206,7 @@ enum WatermarkRenderer {
                 .foregroundColor: UIColor.white,
                 .shadow: makeTextShadow()
             ]
-            let badgeText = "GPS Map Hanan"
+            let badgeText = "GPS Map Camera"
             let badgeTextSize = (badgeText as NSString).size(withAttributes: badgeAttrs)
             let badgeH = badgeTextSize.height + pad * 0.55
             let badgeW = badgeTextSize.width + pad * 1.4

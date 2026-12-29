@@ -193,7 +193,7 @@ struct StudentProfile: Codable, Equatable, Sendable {
         namaSiswa: "Hanan Chaliq",
         kelas: "XII PPLG 1",
         jenisKelamin: "Laki-laki",
-        customNote: "Captured by GPS Map Hanan"
+        customNote: "Captured by GPS Map Camera"
     )
 
     static let kelasOptions: [String] = [

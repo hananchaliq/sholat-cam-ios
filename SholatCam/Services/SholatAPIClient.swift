@@ -93,6 +93,7 @@ actor SholatAPIClient {
         config.urlCache = nil
         config.timeoutIntervalForRequest = 45
         config.timeoutIntervalForResource = 60
+        config.waitsForConnectivity = true
         self.session = URLSession(configuration: config)
     }
 
