@@ -168,69 +168,63 @@ enum WatermarkRenderer {
             // Keep card height bounded relative to width so 9:16 watermark text never clips/truncates
             let cardW = size.width - pad * 2
             let cardH = round(min(size.height * 0.225, cardW * 0.30))
-            let cardX = pad
+            let mapSize = round(cardH * 0.92)
+            let gap = round(pad * 0.65)
+            let cardX = pad + mapSize + gap
+            let rightCardW = cardW - mapSize - gap
             let cardY = size.height - pad - cardH
-            let cardRadius = round(pad * 0.85)
-            let mapSize = round(cardH * 0.84)
+            let cardRadius = round(pad * 0.75)
 
-            // 1. Top-left brand pill ("sholat.naan.my.id")
-            let siteFontSize = max(12, round(size.width * 0.021))
-            let siteFont = UIFont.systemFont(ofSize: siteFontSize, weight: .semibold)
-            let siteAttrs: [NSAttributedString.Key: Any] = [
-                .font: siteFont,
-                .foregroundColor: UIColor.white,
-                .shadow: makeTextShadow()
-            ]
-            let siteText = "sholat.naan.my.id"
-            let siteSize = (siteText as NSString).size(withAttributes: siteAttrs)
-            let sitePillRect = CGRect(
-                x: pad,
-                y: pad,
-                width: siteSize.width + pad * 1.6,
-                height: siteSize.height + pad * 0.7
-            )
-            drawFrostedPill(cg: cg, rect: sitePillRect, radius: sitePillRect.height / 2)
-            (siteText as NSString).draw(
-                at: CGPoint(
-                    x: sitePillRect.minX + pad * 0.8,
-                    y: sitePillRect.midY - siteSize.height / 2
-                ),
-                withAttributes: siteAttrs
-            )
-
-            // 2. Badge pill ("GPS Map Hanan") above right edge of card
+            // 1. Badge ("GPS Map Camera") above right edge of card
             let badgeFontSize = max(11, round(cardH * 0.095))
             let badgeFont = UIFont.systemFont(ofSize: badgeFontSize, weight: .semibold)
             let badgeAttrs: [NSAttributedString.Key: Any] = [
                 .font: badgeFont,
-                .foregroundColor: UIColor.white,
-                .shadow: makeTextShadow()
+                .foregroundColor: UIColor.white
             ]
             let badgeText = "GPS Map Camera"
             let badgeTextSize = (badgeText as NSString).size(withAttributes: badgeAttrs)
+            let lensSize = round(badgeTextSize.height * 1.15)
             let badgeH = badgeTextSize.height + pad * 0.55
-            let badgeW = badgeTextSize.width + pad * 1.4
+            let badgeW = lensSize + pad * 0.5 + badgeTextSize.width + pad * 1.2
             let badgeRect = CGRect(
-                x: cardX + cardW - badgeW,
-                y: cardY - badgeH - pad * 0.35,
+                x: cardX + rightCardW - badgeW,
+                y: cardY - badgeH - pad * 0.2,
                 width: badgeW,
                 height: badgeH
             )
-            drawFrostedPill(cg: cg, rect: badgeRect, radius: badgeH / 2)
+            let darkBg = UIColor(red: 20/255, green: 18/255, blue: 16/255, alpha: 0.74)
+            darkBg.setFill()
+            UIBezierPath(roundedRect: badgeRect, cornerRadius: round(badgeH * 0.28)).fill()
+
+            let lensRect = CGRect(
+                x: badgeRect.minX + pad * 0.5,
+                y: badgeRect.midY - lensSize / 2,
+                width: lensSize,
+                height: lensSize
+            )
+            UIColor(white: 0.9, alpha: 1).setFill()
+            UIBezierPath(roundedRect: lensRect, cornerRadius: lensSize * 0.25).fill()
+            UIColor.systemBlue.setFill()
+            UIBezierPath(ovalIn: lensRect.insetBy(dx: lensSize * 0.18, dy: lensSize * 0.18)).fill()
+            UIColor(red: 15/255, green: 23/255, blue: 42/255, alpha: 1).setFill()
+            UIBezierPath(ovalIn: lensRect.insetBy(dx: lensSize * 0.32, dy: lensSize * 0.32)).fill()
+
             (badgeText as NSString).draw(
                 at: CGPoint(
-                    x: badgeRect.midX - badgeTextSize.width / 2,
+                    x: lensRect.maxX + pad * 0.4,
                     y: badgeRect.midY - badgeTextSize.height / 2
                 ),
                 withAttributes: badgeAttrs
             )
 
-            // 3. Main Liquid Glass Bottom Card
-            let cardRect = CGRect(x: cardX, y: cardY, width: cardW, height: cardH)
-            drawFrostedPill(cg: cg, rect: cardRect, radius: cardRadius, fillAlpha: 0.64)
+            // 2. Main Dark Translucent Bottom-Right Card
+            let cardRect = CGRect(x: cardX, y: cardY, width: rightCardW, height: cardH)
+            darkBg.setFill()
+            UIBezierPath(roundedRect: cardRect, cornerRadius: cardRadius).fill()
 
-            // 4. Mini Satellite Map (left)
-            let mapX = cardX + round(pad * 0.55)
+            // 3. Separate Mini Satellite Map (bottom-left)
+            let mapX = pad
             let mapY = cardY + round((cardH - mapSize) / 2)
             let mapRect = CGRect(x: mapX, y: mapY, width: mapSize, height: mapSize)
             let mapPath = UIBezierPath(roundedRect: mapRect, cornerRadius: round(pad * 0.5))
