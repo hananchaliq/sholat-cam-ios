@@ -324,6 +324,10 @@ enum WatermarkRenderer {
                 coordsText = "Lat -, Long -"
             }
             let timestampText = PrayerDetector.formatWatermarkTimestamp(capturedAt)
+            let rawNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let safeNote = (rawNote.isEmpty || rawNote == "Captured by GPS Map Hanan")
+                ? "Captured by GPS Map Camera"
+                : rawNote
             let noteText = "Note : \(safeNote)"
 
             var cursorY = cardY + round(cardH * 0.075)
