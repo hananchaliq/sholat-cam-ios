@@ -167,11 +167,12 @@ enum WatermarkRenderer {
             let pad = round(size.width * 0.025)
             // Keep card height bounded relative to width so 9:16 watermark text never clips/truncates
             let cardW = size.width - pad * 2
-            let cardH = round(min(size.height * 0.225, cardW * 0.30))
-            let mapSize = round(cardH * 0.92)
+            let cardH = round(cardW * 0.265)
+            let mapH = cardH
+            let mapW = round(mapH * 0.75) // Exact 3:4 map ratio
             let gap = round(pad * 0.65)
-            let cardX = pad + mapSize + gap
-            let rightCardW = cardW - mapSize - gap
+            let cardX = pad + mapW + gap
+            let rightCardW = cardW - mapW - gap
             let cardY = size.height - pad - cardH
             let cardRadius = round(pad * 0.75)
 
@@ -223,11 +224,11 @@ enum WatermarkRenderer {
             darkBg.setFill()
             UIBezierPath(roundedRect: cardRect, cornerRadius: cardRadius).fill()
 
-            // 3. Separate Mini Satellite Map (bottom-left)
+            // 3. Separate 3:4 Mini Satellite Map (bottom-left)
             let mapX = pad
-            let mapY = cardY + round((cardH - mapSize) / 2)
-            let mapRect = CGRect(x: mapX, y: mapY, width: mapSize, height: mapSize)
-            let mapPath = UIBezierPath(roundedRect: mapRect, cornerRadius: round(pad * 0.5))
+            let mapY = cardY
+            let mapRect = CGRect(x: mapX, y: mapY, width: mapW, height: mapH)
+            let mapPath = UIBezierPath(roundedRect: mapRect, cornerRadius: cardRadius)
 
             cg.saveGState()
             mapPath.addClip()
