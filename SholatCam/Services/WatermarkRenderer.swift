@@ -167,17 +167,17 @@ enum WatermarkRenderer {
             let pad = round(size.width * 0.025)
             // Keep card height bounded relative to width so 9:16 watermark text never clips/truncates
             let cardW = size.width - pad * 2
-            let cardH = round(cardW * 0.255)
+            let cardH = round(cardW * 0.285)
             let mapH = cardH
-            let mapW = round(mapH * 1.25) // 5:4 map ratio
+            let mapW = round(cardW * 0.245)
             let gap = round(pad * 0.6)
             let cardX = pad + mapW + gap
             let rightCardW = cardW - mapW - gap
             let cardY = size.height - pad - cardH
-            let cardRadius = round(pad * 0.75)
+            let cardRadius = round(pad * 0.72)
 
-            // 1. Badge ("GPS Map Camera") above right edge of card
-            let badgeFontSize = max(11, round(cardH * 0.095))
+            // 1. Unified folder-tab dark translucent card + badge ("GPS Map Camera")
+            let badgeFontSize = max(10, round(cardH * 0.095))
             let badgeFont = UIFont.systemFont(ofSize: badgeFontSize, weight: .semibold)
             let badgeAttrs: [NSAttributedString.Key: Any] = [
                 .font: badgeFont,
@@ -190,41 +190,56 @@ enum WatermarkRenderer {
             let badgeW = lensSize + pad * 0.5 + badgeTextSize.width + pad * 1.2
             let badgeRect = CGRect(
                 x: cardX + rightCardW - badgeW,
-                y: cardY - badgeH - pad * 0.2,
+                y: cardY - badgeH,
                 width: badgeW,
                 height: badgeH
             )
-            let darkBg = UIColor(red: 20/255, green: 18/255, blue: 16/255, alpha: 0.74)
+            let darkBg = UIColor(red: 28/255, green: 22/255, blue: 18/255, alpha: 0.78)
+            let unifiedPath = UIBezierPath()
+            let br = round(badgeH * 0.34)
+            unifiedPath.move(to: CGPoint(x: cardX + cardRadius, y: cardY))
+            unifiedPath.addLine(to: CGPoint(x: badgeRect.minX, y: cardY))
+            unifiedPath.addLine(to: CGPoint(x: badgeRect.minX, y: badgeRect.minY + br))
+            unifiedPath.addArc(withCenter: CGPoint(x: badgeRect.minX + br, y: badgeRect.minY + br), radius: br, startAngle: .pi, endAngle: .pi * 1.5, clockwise: true)
+            unifiedPath.addLine(to: CGPoint(x: badgeRect.maxX - br, y: badgeRect.minY))
+            unifiedPath.addArc(withCenter: CGPoint(x: badgeRect.maxX - br, y: badgeRect.minY + br), radius: br, startAngle: .pi * 1.5, endAngle: 0, clockwise: true)
+            unifiedPath.addLine(to: CGPoint(x: cardX + rightCardW, y: cardY + cardH - cardRadius))
+            unifiedPath.addArc(withCenter: CGPoint(x: cardX + rightCardW - cardRadius, y: cardY + cardH - cardRadius), radius: cardRadius, startAngle: 0, endAngle: .pi * 0.5, clockwise: true)
+            unifiedPath.addLine(to: CGPoint(x: cardX + cardRadius, y: cardY + cardH))
+            unifiedPath.addArc(withCenter: CGPoint(x: cardX + cardRadius, y: cardY + cardH - cardRadius), radius: cardRadius, startAngle: .pi * 0.5, endAngle: .pi, clockwise: true)
+            unifiedPath.close()
             darkBg.setFill()
-            UIBezierPath(roundedRect: badgeRect, cornerRadius: round(badgeH * 0.28)).fill()
+            unifiedPath.fill()
 
             let lensRect = CGRect(
-                x: badgeRect.minX + pad * 0.5,
+                x: badgeRect.minX + pad * 0.45,
                 y: badgeRect.midY - lensSize / 2,
                 width: lensSize,
                 height: lensSize
             )
-            UIColor(white: 0.9, alpha: 1).setFill()
-            UIBezierPath(roundedRect: lensRect, cornerRadius: lensSize * 0.25).fill()
-            UIColor.systemBlue.setFill()
-            UIBezierPath(ovalIn: lensRect.insetBy(dx: lensSize * 0.18, dy: lensSize * 0.18)).fill()
+            cg.saveGState()
+            UIBezierPath(roundedRect: lensRect, cornerRadius: lensSize * 0.22).addClip()
+            UIColor(red: 56/255, green: 189/255, blue: 248/255, alpha: 1).setFill()
+            cg.fill(lensRect)
+            UIColor(red: 34/255, green: 197/255, blue: 94/255, alpha: 1).setFill()
+            cg.fill(CGRect(x: lensRect.minX, y: lensRect.minY + lensSize * 0.45, width: lensSize * 0.65, height: lensSize * 0.55))
+            UIColor(red: 250/255, green: 204/255, blue: 21/255, alpha: 1).setFill()
+            cg.fill(CGRect(x: lensRect.minX + lensSize * 0.58, y: lensRect.minY + lensSize * 0.55, width: lensSize * 0.42, height: lensSize * 0.45))
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: lensRect.insetBy(dx: lensSize * 0.16, dy: lensSize * 0.16)).fill()
             UIColor(red: 15/255, green: 23/255, blue: 42/255, alpha: 1).setFill()
-            UIBezierPath(ovalIn: lensRect.insetBy(dx: lensSize * 0.32, dy: lensSize * 0.32)).fill()
+            UIBezierPath(ovalIn: lensRect.insetBy(dx: lensSize * 0.26, dy: lensSize * 0.26)).fill()
+            cg.restoreGState()
 
             (badgeText as NSString).draw(
                 at: CGPoint(
-                    x: lensRect.maxX + pad * 0.4,
+                    x: lensRect.maxX + pad * 0.35,
                     y: badgeRect.midY - badgeTextSize.height / 2
                 ),
                 withAttributes: badgeAttrs
             )
 
-            // 2. Main Dark Translucent Bottom-Right Card
-            let cardRect = CGRect(x: cardX, y: cardY, width: rightCardW, height: cardH)
-            darkBg.setFill()
-            UIBezierPath(roundedRect: cardRect, cornerRadius: cardRadius).fill()
-
-            // 3. Separate 3:4 Mini Satellite Map (bottom-left)
+            // 2. Separate Mini Satellite Map (bottom-left)
             let mapX = pad
             let mapY = cardY
             let mapRect = CGRect(x: mapX, y: mapY, width: mapW, height: mapH)
