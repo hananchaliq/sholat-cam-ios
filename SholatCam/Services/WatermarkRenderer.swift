@@ -3,7 +3,7 @@ import Foundation
 import UIKit
 
 enum WatermarkRenderer {
-    static let maxJPEGBytes = 980_000
+    static let maxJPEGBytes = 350_000
 
     static func render(
         sourceImage: UIImage,
@@ -14,7 +14,7 @@ enum WatermarkRenderer {
         applyWatermark: Bool = true
     ) async -> Data {
         // Downsample first (scale = 1.0) so 12MP-48MP iPhone photos never OOM during orientation normalization
-        let prepared = prepareNormalizedAndCropped(sourceImage, aspectRatio: aspectRatio, maxEdge: 1440)
+        let prepared = prepareNormalizedAndCropped(sourceImage, aspectRatio: aspectRatio, maxEdge: 1200)
 
         let finalImage: UIImage
         if applyWatermark {
@@ -330,30 +330,30 @@ enum WatermarkRenderer {
                 : rawNote
             let noteText = "Note : \(safeNote)"
 
-            var cursorY = cardY + round(cardH * 0.075)
+            var cursorY = cardY + round(cardH * 0.065)
             (regionText as NSString).draw(
-                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: titleSize * 2.3),
+                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: titleSize * 2.15),
                 withAttributes: titleAttrs
             )
-            cursorY += titleSize * 2.28
+            cursorY += titleSize * 2.12
 
             (addrText as NSString).draw(
-                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 2.38),
+                in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 2.22),
                 withAttributes: bodyAttrs
             )
-            cursorY += bodySize * 2.36
+            cursorY += bodySize * 2.20
 
             (coordsText as NSString).draw(
                 in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.2),
                 withAttributes: monoAttrs
             )
-            cursorY += bodySize * 1.2
+            cursorY += bodySize * 1.15
 
             (timestampText as NSString).draw(
                 in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.2),
                 withAttributes: monoAttrs
             )
-            cursorY += bodySize * 1.32
+            cursorY += bodySize * 1.22
 
             (noteText as NSString).draw(
                 in: CGRect(x: textX, y: cursorY, width: textMaxW, height: bodySize * 1.35),

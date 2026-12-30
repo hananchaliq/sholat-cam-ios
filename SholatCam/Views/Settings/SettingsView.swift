@@ -337,7 +337,7 @@ struct SettingsView: View {
                                     .font(.system(size: 11.5, weight: .semibold))
                                     .foregroundStyle(palette.textSecondary)
 
-                                TextField("Captured by GPS Map Hanan", text: $bindable.profile.customNote)
+                                TextField("Captured by GPS Map Camera", text: $bindable.profile.customNote)
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(palette.textPrimary)
                                     .padding(.horizontal, 12)

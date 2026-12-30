@@ -160,19 +160,30 @@ actor SholatAPIClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.timeoutInterval = 55
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("SholatCam", forHTTPHeaderField: "X-Requested-With")
         request.httpBody = try JSONEncoder().encode(payload)
 
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw APIError.decodingError }
-        guard let decoded = try? JSONDecoder().decode(DocsSubmitResponse.self, from: data) else {
-            throw APIError.decodingError
+        var lastError: Error?
+        for attempt in 0..<2 {
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw APIError.decodingError }
+                guard let decoded = try? JSONDecoder().decode(DocsSubmitResponse.self, from: data) else {
+                    throw APIError.decodingError
+                }
+                if !(200...299).contains(http.statusCode) || decoded.ok != true {
+                    throw APIError.serverError(decoded.error ?? "Gagal mengirim ke Google Docs (\(http.statusCode))")
+                }
+                return decoded.tab ?? jenisIbadah.docsTabName
+            } catch let urlErr as URLError where attempt == 0 {
+                lastError = urlErr
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                continue
+            }
         }
-        if !(200...299).contains(http.statusCode) || decoded.ok != true {
-            throw APIError.serverError(decoded.error ?? "Gagal mengirim ke Google Docs (\(http.statusCode))")
-        }
-        return decoded.tab ?? jenisIbadah.docsTabName
+        throw lastError ?? APIError.decodingError
     }
 
     func deleteFromDocs(
