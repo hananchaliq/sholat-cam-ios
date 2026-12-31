@@ -48,8 +48,8 @@ struct IbadahHeatmapCard: View {
                 .buttonStyle(.plain)
             }
 
-            // 3 Compact Istiqomah Metric Boxes
-            HStack(spacing: 8) {
+            // Unified 3-Metric Obsidian Strip (Hairline Divided)
+            HStack(spacing: 0) {
                 metricBox(
                     icon: "flame.fill",
                     iconColor: palette.accent10,
@@ -57,6 +57,10 @@ struct IbadahHeatmapCard: View {
                     value: "\(summary.currentStreak)",
                     unit: "hari"
                 )
+                Rectangle()
+                    .fill(palette.separator)
+                    .frame(width: 0.5)
+                    .padding(.vertical, 8)
                 metricBox(
                     icon: "trophy.fill",
                     iconColor: palette.success,
@@ -64,6 +68,10 @@ struct IbadahHeatmapCard: View {
                     value: "\(summary.longestStreak)",
                     unit: "hari"
                 )
+                Rectangle()
+                    .fill(palette.separator)
+                    .frame(width: 0.5)
+                    .padding(.vertical, 8)
                 metricBox(
                     icon: "sparkles",
                     iconColor: palette.accent10,
@@ -72,6 +80,14 @@ struct IbadahHeatmapCard: View {
                     unit: "\(summary.perfectDays) full"
                 )
             }
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(palette.base60)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                    )
+            )
 
             // Interactive 7-Column Heatmap Grid
             VStack(spacing: 10) {
@@ -179,16 +195,8 @@ struct IbadahHeatmapCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(palette.base60)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
+        .padding(.horizontal, 11)
+        .padding(.vertical, 10)
     }
 
     private func cellFillColor(for intensity: Int) -> Color {

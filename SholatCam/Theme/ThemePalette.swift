@@ -11,7 +11,7 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var label: String {
         switch self {
-        case .emeraldSanctuary: return "Emerald Sanctuary"
+        case .emeraldSanctuary: return "Obsidian Emerald"
         case .nocturneGold: return "Nocturne Gold"
         case .porcelainCobalt: return "Porcelain Cobalt"
         case .obsidianBronze: return "Obsidian Bronze"
@@ -21,7 +21,7 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .emeraldSanctuary: return "60% Deep Pine · 30% Forest Glass · 10% Satin Gold"
+        case .emeraldSanctuary: return "60% Obsidian · 30% Graphite · 10% Emerald"
         case .nocturneGold: return "60% Navy · 30% Slate · 10% Brass Gold"
         case .porcelainCobalt: return "60% Porcelain · 30% White · 10% Cobalt"
         case .obsidianBronze: return "60% Obsidian · 30% Zinc · 10% Champagne"
@@ -44,28 +44,28 @@ enum AppThemeID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .emeraldSanctuary:
             return ThemePalette(
-                base60: Color(hex: 0x061616),
-                surface30: Color(hex: 0x0D2524),
-                elevated: Color(hex: 0x143432),
-                accent10: Color(hex: 0xE5B964),
-                accentForeground: Color(hex: 0x130E04),
-                accentSoft: Color(hex: 0xE5B964).opacity(0.16),
-                textPrimary: Color(hex: 0xF2F9F7),
-                textSecondary: Color(hex: 0xBED8D3),
-                textMuted: Color(hex: 0x7DA19A),
-                borderSubtle: Color(hex: 0xD6F0EA).opacity(0.10),
-                borderStrong: Color(hex: 0xD6F0EA).opacity(0.20),
-                separator: Color(hex: 0xD6F0EA).opacity(0.085),
-                fill: Color(hex: 0xE6F4F1).opacity(0.065),
+                base60: Color(hex: 0x07090B),
+                surface30: Color(hex: 0x111519),
+                elevated: Color(hex: 0x171C22),
+                accent10: Color(hex: 0x10B981),
+                accentForeground: Color(hex: 0x03150E),
+                accentSoft: Color(hex: 0x10B981).opacity(0.13),
+                textPrimary: Color(hex: 0xF4F7F6),
+                textSecondary: Color(hex: 0xB6C2BE),
+                textMuted: Color(hex: 0x758480),
+                borderSubtle: Color.white.opacity(0.08),
+                borderStrong: Color.white.opacity(0.16),
+                separator: Color.white.opacity(0.07),
+                fill: Color.white.opacity(0.055),
                 success: Color(hex: 0x34D399),
-                successSoft: Color(hex: 0x34D399).opacity(0.15),
+                successSoft: Color(hex: 0x34D399).opacity(0.14),
                 successForeground: Color(hex: 0x03150E),
                 danger: Color(hex: 0xF87171),
-                dangerSoft: Color(hex: 0xEF4444).opacity(0.16),
+                dangerSoft: Color(hex: 0xEF4444).opacity(0.15),
                 warning: Color(hex: 0xFBBF24),
-                heroStart: Color(hex: 0x103230),
-                heroEnd: Color(hex: 0x061414),
-                heroBorder: Color(hex: 0xE5B964).opacity(0.30),
+                heroStart: Color(hex: 0x11171C),
+                heroEnd: Color(hex: 0x07090B),
+                heroBorder: Color(hex: 0x10B981).opacity(0.24),
                 isDark: true
             )
         case .nocturneGold:

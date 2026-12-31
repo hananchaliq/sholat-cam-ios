@@ -399,7 +399,7 @@ struct ScheduleView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "camera.fill")
                             .font(.system(size: 14, weight: .bold))
-                        Text("Ambil Foto Sholat")
+                        Text(nextInfo.map { "Foto \($0.label)" } ?? "Ambil Foto Sholat")
                             .font(.system(size: 14.5, weight: .bold))
                     }
                     .foregroundStyle(palette.accentForeground)
