@@ -674,37 +674,22 @@ struct SubmissionView: View {
         appState.cancelPendingCameraCatatanAnalysis()
         isSubmitting = true
         statusBanner = nil
-        defer { isSubmitting = false }
 
-        do {
-            let cleanCatatan = appState.submitCatatan.trimmingCharacters(in: .whitespacesAndNewlines)
-            let tabName = try await SholatAPIClient.shared.submitToDocs(
-                rawDocID: appState.googleDocsID,
-                tanggal: appState.submitTanggal,
-                waktu: appState.submitWaktu,
-                jenisIbadah: appState.submitPrayer,
-                catatan: cleanCatatan.isEmpty ? "Berjamaah di Masjid" : cleanCatatan,
-                jpegData: photo.jpegData,
-                fileName: photo.fileName
-            )
-            appState.recordSubmittedPrayer(
-                tanggal: appState.submitTanggal,
-                prayer: appState.submitPrayer,
-                waktu: appState.submitWaktu
-            )
-            if let batchID = appState.activeBatchID {
-                appState.markBatchItemSent(batchID)
-            }
-            let msg = "Berhasil dikirim ke tab \(tabName) di Google Docs!"
-            statusBanner = (false, msg)
-            Haptics.success()
-            appState.showToast(.success, msg)
-            Task { await appState.refreshDocsHistory(notify: false) }
-        } catch {
-            let msg = error.localizedDescription
-            statusBanner = (true, msg)
-            Haptics.error()
-            appState.showToast(.error, msg)
+        let cleanCatatan = appState.submitCatatan.trimmingCharacters(in: .whitespacesAndNewlines)
+        appState.enqueueBackgroundUpload(
+            tanggal: appState.submitTanggal,
+            waktu: appState.submitWaktu,
+            prayer: appState.submitPrayer,
+            catatan: cleanCatatan.isEmpty ? "Berjamaah di Masjid" : cleanCatatan,
+            jpegData: photo.jpegData,
+            fileName: photo.fileName,
+            batchID: appState.activeBatchID
+        )
+        isSubmitting = false
+        Haptics.success()
+        appState.showToast(.info, "Mengirim ke tab \(appState.submitPrayer.docsTabName) di latar belakang...")
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            appState.activeTab = .schedule
         }
     }
 }

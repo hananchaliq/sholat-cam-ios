@@ -15,6 +15,7 @@ struct SholatCamApp: App {
 
 private struct RootContainerView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.scenePhase) private var scenePhase
 
     private var palette: ThemePalette { appState.palette }
 
@@ -72,6 +73,12 @@ private struct RootContainerView: View {
         .onChange(of: appState.locationService.locationInfo) { _, newLoc in
             guard newLoc != nil else { return }
             Task { await appState.refreshPrayerTimes() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                appState.flushPendingUploads()
+                Task { await appState.refreshDocsHistory(notify: false) }
+            }
         }
     }
 
@@ -210,6 +217,35 @@ private struct RootContainerView: View {
             }
 
             Spacer()
+
+            if !appState.pendingUploads.isEmpty {
+                let uploading = appState.pendingUploads.contains(where: \.isUploading)
+                Button {
+                    Haptics.light()
+                    appState.flushPendingUploads()
+                } label: {
+                    HStack(spacing: 5) {
+                        if uploading {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .tint(palette.accent10)
+                        } else {
+                            Image(systemName: "arrow.clockwise.icloud.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        Text(uploading ? "Kirim (\(appState.pendingUploads.count))" : "\(appState.pendingUploads.count) Tertunda")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(palette.accent10)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(palette.accent10.opacity(0.14)))
+                    .overlay(Capsule().strokeBorder(palette.accent10.opacity(0.32), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Status unggahan latar belakang")
+            }
 
             Button {
                 appState.cycleTheme()

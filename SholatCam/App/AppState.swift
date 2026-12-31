@@ -1,6 +1,26 @@
 import Foundation
+import Network
 import Observation
 import SwiftUI
+import UIKit
+
+struct PendingUploadJob: Identifiable, Codable, Sendable {
+    let id: UUID
+    let tanggal: String
+    let waktu: String
+    let prayerRaw: String
+    let catatan: String
+    let jpegData: Data
+    let fileName: String
+    let batchID: UUID?
+    var isUploading: Bool
+    var lastError: String?
+    let createdAt: Date
+
+    var prayer: PrayerType {
+        PrayerType(rawValue: prayerRaw) ?? .dzuhur
+    }
+}
 
 @Observable
 @MainActor
@@ -70,6 +90,11 @@ final class AppState {
     var batchSendingStatus: (current: Int, total: Int, label: String)?
     var batchErrorMessage: String?
 
+    // Persistent Background Upload Queue (survives app switch / cellular drops)
+    var pendingUploads: [PendingUploadJob] = []
+    private var activeUploadIDs: Set<UUID> = []
+    private var pathMonitor: NWPathMonitor?
+
     // Shared Location
     let locationService = LocationService()
 
@@ -131,6 +156,143 @@ final class AppState {
         let detected = PrayerDetector.detectPrayerType(for: Date())
         self.submitPrayer = detected.prayer.canonicalDocsKey
         self.submitReason = detected.reason
+
+        loadPendingUploads()
+        startNetworkMonitor()
+    }
+
+    private static var pendingUploadsFileURL: URL? {
+        FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?
+            .appendingPathComponent("sholatcam_pending_uploads_v1.json")
+    }
+
+    private func loadPendingUploads() {
+        guard let url = Self.pendingUploadsFileURL,
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode([PendingUploadJob].self, from: data) else {
+            return
+        }
+        pendingUploads = decoded.map { job in
+            var copy = job
+            copy.isUploading = false
+            return copy
+        }
+    }
+
+    private func savePendingUploads() {
+        guard let url = Self.pendingUploadsFileURL else { return }
+        if pendingUploads.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        let dir = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let encoded = try? JSONEncoder().encode(Array(pendingUploads.suffix(8))) {
+            try? encoded.write(to: url, options: .atomic)
+        }
+    }
+
+    private func startNetworkMonitor() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor [weak self] in
+                self?.flushPendingUploads()
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "sholatcam.network.monitor"))
+        pathMonitor = monitor
+    }
+
+    func enqueueBackgroundUpload(
+        tanggal: String,
+        waktu: String,
+        prayer: PrayerType,
+        catatan: String,
+        jpegData: Data,
+        fileName: String,
+        batchID: UUID?
+    ) {
+        let job = PendingUploadJob(
+            id: UUID(),
+            tanggal: tanggal,
+            waktu: waktu,
+            prayerRaw: prayer.canonicalDocsKey.rawValue,
+            catatan: catatan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "Berjamaah di Masjid"
+                : catatan.trimmingCharacters(in: .whitespacesAndNewlines),
+            jpegData: jpegData,
+            fileName: fileName,
+            batchID: batchID,
+            isUploading: true,
+            lastError: nil,
+            createdAt: Date()
+        )
+        pendingUploads.append(job)
+        savePendingUploads()
+        Task {
+            await processPendingUpload(job.id)
+        }
+    }
+
+    func flushPendingUploads() {
+        for job in pendingUploads where !activeUploadIDs.contains(job.id) {
+            Task {
+                await processPendingUpload(job.id)
+            }
+        }
+    }
+
+    private func processPendingUpload(_ id: UUID) async {
+        guard !activeUploadIDs.contains(id),
+              let idx = pendingUploads.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        activeUploadIDs.insert(id)
+        pendingUploads[idx].isUploading = true
+        pendingUploads[idx].lastError = nil
+        let job = pendingUploads[idx]
+
+        let bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "SholatCamDocsUpload") {
+            // Expiration handler: UIApplication ends background execution cleanly
+        }
+        defer {
+            activeUploadIDs.remove(id)
+            if bgTaskID != .invalid {
+                UIApplication.shared.endBackgroundTask(bgTaskID)
+            }
+        }
+
+        do {
+            let tabName = try await SholatAPIClient.shared.submitToDocs(
+                rawDocID: googleDocsID,
+                tanggal: job.tanggal,
+                waktu: job.waktu,
+                jenisIbadah: job.prayer,
+                catatan: job.catatan,
+                jpegData: job.jpegData,
+                fileName: job.fileName
+            )
+            pendingUploads.removeAll { $0.id == id }
+            savePendingUploads()
+            recordSubmittedPrayer(tanggal: job.tanggal, prayer: job.prayer, waktu: job.waktu)
+            if let batchID = job.batchID {
+                markBatchItemSent(batchID)
+            }
+            Haptics.success()
+            showToast(.success, "Terkirim ke tab \(tabName) di Google Docs!")
+            Task { await refreshDocsHistory(notify: false) }
+        } catch {
+            if let failIdx = pendingUploads.firstIndex(where: { $0.id == id }) {
+                pendingUploads[failIdx].isUploading = false
+                pendingUploads[failIdx].lastError = error.localizedDescription
+                savePendingUploads()
+            }
+            Haptics.error()
+            showToast(.error, "Upload tertunda (\(job.prayer.docsTabName)): \(error.localizedDescription)")
+        }
     }
 
     var totalDocsRecords: Int {

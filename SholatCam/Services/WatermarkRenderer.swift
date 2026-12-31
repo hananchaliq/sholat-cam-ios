@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 enum WatermarkRenderer {
-    static let maxJPEGBytes = 350_000
+    static let maxJPEGBytes = 250_000
 
     static func render(
         sourceImage: UIImage,
@@ -15,7 +15,7 @@ enum WatermarkRenderer {
         applyWatermark: Bool = true
     ) async -> Data {
         // Downsample first (scale = 1.0) so 12MP-48MP iPhone photos never OOM during orientation normalization
-        let prepared = prepareNormalizedAndCropped(sourceImage, aspectRatio: aspectRatio, maxEdge: 1200)
+        let prepared = prepareNormalizedAndCropped(sourceImage, aspectRatio: aspectRatio, maxEdge: 1080)
 
         let finalImage: UIImage
         if applyWatermark {
