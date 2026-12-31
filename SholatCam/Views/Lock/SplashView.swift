@@ -12,30 +12,37 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            palette.base60.ignoresSafeArea()
+            Color.black.ignoresSafeArea()
 
             Circle()
-                .strokeBorder(palette.accent10.opacity(0.36), lineWidth: 1.4)
-                .frame(width: 176, height: 176)
+                .strokeBorder(palette.accent10.opacity(0.28), lineWidth: 1.5)
+                .frame(width: 196, height: 196)
                 .scaleEffect(haloScale)
                 .opacity(haloOpacity)
 
+            Circle()
+                .strokeBorder(palette.accent10.opacity(0.14), lineWidth: 1.0)
+                .frame(width: 248, height: 248)
+                .scaleEffect(haloScale * 1.08)
+                .opacity(haloOpacity * 0.7)
+
             VStack(spacing: 20) {
-                SholatCamLogoView(palette: palette, size: 94)
+                SholatCamLogoView(palette: palette, size: 96)
                     .scaleEffect(logoScale)
-                    .shadow(color: Color.black.opacity(0.45), radius: 22, y: 12)
+                    .shadow(color: palette.accent10.opacity(0.22), radius: 24, y: 10)
 
                 VStack(spacing: 5) {
                     HStack(spacing: 0) {
                         Text("Sholat")
-                            .foregroundStyle(palette.textPrimary)
+                            .foregroundStyle(.white)
                         Text("Cam")
                             .foregroundStyle(palette.accent10)
                     }
                     .font(.system(size: 32, weight: .bold, design: .rounded))
 
-                    Text("sholat.naan.my.id · Celestial Craft v2.0")
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    Text("SOLAR NOIR · CELESTIAL STUDIO")
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .tracking(1.4)
                         .foregroundStyle(palette.textMuted)
                 }
                 .opacity(contentOpacity)

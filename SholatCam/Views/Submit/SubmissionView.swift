@@ -258,35 +258,39 @@ struct SubmissionView: View {
                     }
                 }
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                    ForEach(PrayerType.docsTabCases) { tab in
-                        let selected = appState.submitPrayer.canonicalDocsKey == tab
-                        Button {
-                            Haptics.selection()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                appState.submitPrayer = tab
-                            }
-                        } label: {
-                            Text(tab.shortLabel)
-                                .font(.system(size: 11.5, weight: .bold))
-                                .foregroundStyle(selected ? palette.accentForeground : palette.textMuted)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 40)
-                                .background {
-                                    if selected {
-                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                            .fill(palette.accent10)
-                                            .matchedGeometryEffect(id: "submit-tab-pill", in: prayerPillNS)
-                                    }
+                // Horizontal Scrollable Solar Gold Tab Rail
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(PrayerType.docsTabCases) { tab in
+                            let selected = appState.submitPrayer.canonicalDocsKey == tab
+                            Button {
+                                Haptics.selection()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                                    appState.submitPrayer = tab
                                 }
+                            } label: {
+                                Text(tab.shortLabel)
+                                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(selected ? palette.accentForeground : palette.textSecondary)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 38)
+                                    .background {
+                                        if selected {
+                                            Capsule()
+                                                .fill(palette.accent10)
+                                                .matchedGeometryEffect(id: "submit-tab-pill", in: prayerPillNS)
+                                        } else {
+                                            Capsule()
+                                                .fill(palette.elevated)
+                                                .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(.vertical, 2)
                 }
-                .padding(5)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.base60))
             }
             .padding(16)
 

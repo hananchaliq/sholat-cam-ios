@@ -263,15 +263,11 @@ struct SecurityLockView: View {
                 Image(systemName: "delete.left.fill")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(palette.textMuted)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 62)
+                    .frame(width: 66, height: 66)
                     .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(palette.base60)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                            )
+                        Circle()
+                            .fill(palette.elevated)
+                            .overlay(Circle().strokeBorder(palette.borderSubtle, lineWidth: 1))
                     )
             }
             .buttonStyle(.plain)
@@ -283,15 +279,11 @@ struct SecurityLockView: View {
                 Text(key)
                     .font(.system(size: 24, weight: .bold, design: .monospaced))
                     .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 62)
+                    .frame(width: 66, height: 66)
                     .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(palette.base60)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                            )
+                        Circle()
+                            .fill(palette.elevated)
+                            .overlay(Circle().strokeBorder(palette.borderSubtle, lineWidth: 1))
                     )
             }
             .buttonStyle(.plain)

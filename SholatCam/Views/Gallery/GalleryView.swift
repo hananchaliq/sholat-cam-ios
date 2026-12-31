@@ -160,55 +160,84 @@ struct GalleryView: View {
     }
 
     private var optionsCard: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.accent10)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Analisis AI Gemini")
-                        .font(.system(size: 13.5, weight: .bold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("Baca tanggal & jam 24h langsung dari watermark gambar")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.textMuted)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button {
+                    Haptics.selection()
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                        useAI.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .bold))
+                        Text("AI OCR")
+                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        Circle()
+                            .fill(useAI ? palette.accentForeground : palette.textMuted)
+                            .frame(width: 6, height: 6)
+                    }
+                    .foregroundStyle(useAI ? palette.accentForeground : palette.textSecondary)
+                    .padding(.horizontal, 14)
+                    .frame(height: 40)
+                    .background(
+                        Capsule()
+                            .fill(useAI ? palette.accent10 : palette.surface30)
+                            .overlay(Capsule().strokeBorder(useAI ? Color.clear : palette.borderSubtle, lineWidth: 1))
+                    )
                 }
-                Spacer()
-                Toggle("", isOn: $useAI)
-                    .labelsHidden()
-                    .tint(palette.accent10)
-            }
-            .padding(14)
+                .buttonStyle(.plain)
 
-            Rectangle().fill(palette.separator).frame(height: 1)
-
-            HStack(spacing: 10) {
-                Image(systemName: "mappin.and.ellipse")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tempel Watermark GPS")
-                        .font(.system(size: 13.5, weight: .bold))
-                        .foregroundStyle(palette.textPrimary)
-                    Text("Matikan jika foto sudah punya watermark aplikasi lain")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.textMuted)
+                Button {
+                    Haptics.selection()
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                        applyWatermark.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .font(.system(size: 12, weight: .bold))
+                        Text("Watermark GPS")
+                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(applyWatermark ? palette.accentForeground : palette.textSecondary)
+                    .padding(.horizontal, 14)
+                    .frame(height: 40)
+                    .background(
+                        Capsule()
+                            .fill(applyWatermark ? palette.accent10 : palette.surface30)
+                            .overlay(Capsule().strokeBorder(applyWatermark ? Color.clear : palette.borderSubtle, lineWidth: 1))
+                    )
                 }
-                Spacer()
-                Toggle("", isOn: $applyWatermark)
-                    .labelsHidden()
-                    .tint(palette.accent10)
+                .buttonStyle(.plain)
+
+                if skippedCount > 0 {
+                    Button {
+                        Haptics.selection()
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                            onlyPendingUnique.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                                .font(.system(size: 12, weight: .bold))
+                            Text(onlyPendingUnique ? "Baru Saja (\(eligibleItems.count))" : "Semua (\(annotatedItems.count))")
+                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(onlyPendingUnique ? palette.accent10 : palette.textSecondary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
+                        .background(
+                            Capsule()
+                                .fill(onlyPendingUnique ? palette.accentSoft : palette.surface30)
+                                .overlay(Capsule().strokeBorder(onlyPendingUnique ? palette.accent10.opacity(0.4) : palette.borderSubtle, lineWidth: 1))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .padding(14)
+            .padding(.vertical, 2)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
     }
 
     private var queueToolbar: some View {
