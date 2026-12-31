@@ -150,12 +150,15 @@ private struct RootContainerView: View {
 
     private var mainShell: some View {
         @Bindable var bindable = appState
+        let isCameraTab = appState.activeTab == .camera
 
         return ZStack(alignment: .bottom) {
-            palette.base60.ignoresSafeArea()
+            (isCameraTab ? Color.black : palette.base60).ignoresSafeArea()
 
             VStack(spacing: 0) {
-                topGlassBar
+                if !isCameraTab {
+                    topGlassBar
+                }
 
                 // Active Screen (keep Schedule, Gallery, Submission mounted so tab switching never resets scan/upload)
                 ZStack {
@@ -178,7 +181,7 @@ private struct RootContainerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
-            // iOS 26 Floating Liquid Glass Capsule Dock
+            // Native iOS Liquid Glass Tab Bar (WhatsApp / Instagram / Phone style)
             FloatingTabBar(
                 activeTab: $bindable.activeTab,
                 palette: palette,

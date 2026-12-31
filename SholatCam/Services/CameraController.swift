@@ -8,6 +8,26 @@ import UIKit
 final class CameraController: NSObject {
     nonisolated let session = AVCaptureSession()
 
+    enum FlashOption: String, CaseIterable {
+        case off, on, auto
+
+        var avFlashMode: AVCaptureDevice.FlashMode {
+            switch self {
+            case .off: return .off
+            case .on: return .on
+            case .auto: return .auto
+            }
+        }
+
+        var symbolName: String {
+            switch self {
+            case .off: return "bolt.slash.fill"
+            case .on: return "bolt.fill"
+            case .auto: return "bolt.badge.automatic.fill"
+            }
+        }
+    }
+
     private(set) var isRunning = false
     private(set) var isSimulatorFallback = false
     private(set) var errorMessage: String?
@@ -15,6 +35,7 @@ final class CameraController: NSObject {
     private(set) var zoomFactor: CGFloat = 1.0
     private(set) var hasUltraWide = false
     private(set) var focusIndicatorPoint: CGPoint?
+    var flashOption: FlashOption = .off
 
     private nonisolated let photoOutput = AVCapturePhotoOutput()
     private let sessionQueue = DispatchQueue(label: "id.my.naan.sholatcam.camera.queue")
@@ -68,6 +89,12 @@ final class CameraController: NSObject {
         }
         isRunning = false
         #endif
+    }
+
+    func cycleFlash() {
+        let all = FlashOption.allCases
+        guard let idx = all.firstIndex(of: flashOption) else { return }
+        flashOption = all[(idx + 1) % all.count]
     }
 
     func switchCamera() {
@@ -137,6 +164,7 @@ final class CameraController: NSObject {
         return renderSimulatorSamplePhoto()
         #else
         guard isRunning, captureContinuation == nil else { return nil }
+        let requestedFlash = flashOption.avFlashMode
         return await withCheckedContinuation { continuation in
             self.captureContinuation = continuation
             let output = self.photoOutput
@@ -153,7 +181,11 @@ final class CameraController: NSObject {
                     return
                 }
                 let settings = AVCapturePhotoSettings()
-                settings.flashMode = .off
+                if output.supportedFlashModes.contains(requestedFlash) {
+                    settings.flashMode = requestedFlash
+                } else {
+                    settings.flashMode = .off
+                }
                 output.capturePhoto(with: settings, delegate: self)
             }
         }
