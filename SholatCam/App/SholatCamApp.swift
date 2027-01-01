@@ -24,38 +24,38 @@ private struct RootContainerView: View {
             Group {
                 if appState.showSplash {
                     SplashView(palette: palette) {
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        withAnimation(LivingMotion.reveal) {
                             appState.showSplash = false
                         }
                     }
                     .transition(.opacity)
                 } else if !appState.isUnlocked {
                     SecurityLockView(palette: palette) {
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        withAnimation(LivingMotion.reveal) {
                             appState.isUnlocked = true
                         }
                     }
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 } else {
                     mainShell
                         .transition(.opacity)
                 }
             }
 
-            // Floating Top Toast Pill
+            // Floating Dynamic-Island-Style Top Toast Pill
             if let toast = appState.toast {
                 ToastBannerView(item: toast, palette: palette) {
-                    withAnimation(.easeOut(duration: 0.18)) {
+                    withAnimation(LivingMotion.snap) {
                         appState.toast = nil
                     }
                 }
-                .padding(.top, 58)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .padding(.top, 56)
+                .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.94)))
                 .zIndex(50)
             }
         }
-        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.showSplash)
-        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: appState.isUnlocked)
+        .animation(LivingMotion.reveal, value: appState.showSplash)
+        .animation(LivingMotion.reveal, value: appState.isUnlocked)
         .task {
             if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
                 return
@@ -77,13 +77,12 @@ private struct RootContainerView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 appState.flushPendingUploads()
-                Task { await appState.refreshDocsHistory(notify: false) }
             }
         }
     }
 
     #if DEBUG
-    @discardableResult
+    /// Supports headless Simulator UI screenshot capture in CI via launch arguments.
     private func applyDebugPreviewArgumentsIfPresent() -> Bool {
         let args = ProcessInfo.processInfo.arguments
         guard let idx = args.firstIndex(of: "--preview-screen"), idx + 1 < args.count else {
@@ -118,7 +117,7 @@ private struct RootContainerView: View {
             appState.isUnlocked = false
         case "schedule":
             appState.isUnlocked = true
-            appState.themeID = .nocturneGold
+            appState.themeID = .emeraldSanctuary
             appState.activeTab = .schedule
         case "schedule-light":
             appState.isUnlocked = true
@@ -126,19 +125,19 @@ private struct RootContainerView: View {
             appState.activeTab = .schedule
         case "camera":
             appState.isUnlocked = true
-            appState.themeID = .nocturneGold
+            appState.themeID = .emeraldSanctuary
             appState.activeTab = .camera
         case "gallery":
             appState.isUnlocked = true
-            appState.themeID = .nocturneGold
+            appState.themeID = .emeraldSanctuary
             appState.activeTab = .gallery
         case "submit":
             appState.isUnlocked = true
-            appState.themeID = .nocturneGold
+            appState.themeID = .emeraldSanctuary
             appState.activeTab = .submit
         case "settings":
             appState.isUnlocked = true
-            appState.themeID = .nocturneGold
+            appState.themeID = .emeraldSanctuary
             appState.activeTab = .schedule
             appState.settingsOpen = true
         default:
@@ -153,139 +152,177 @@ private struct RootContainerView: View {
         let isCameraTab = appState.activeTab == .camera
 
         return ZStack(alignment: .bottom) {
-            (isCameraTab ? Color.black : palette.base60).ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                if !isCameraTab {
-                    topGlassBar
-                }
-
-                // Active Screen (keep Schedule, Gallery, Submission mounted so tab switching never resets scan/upload)
-                ZStack {
-                    ScheduleView()
-                        .opacity(appState.activeTab == .schedule ? 1 : 0)
-                        .allowsHitTesting(appState.activeTab == .schedule)
-
-                    if appState.activeTab == .camera {
-                        CameraView()
-                    }
-
-                    GalleryView()
-                        .opacity(appState.activeTab == .gallery ? 1 : 0)
-                        .allowsHitTesting(appState.activeTab == .gallery)
-
-                    SubmissionView()
-                        .opacity(appState.activeTab == .submit ? 1 : 0)
-                        .allowsHitTesting(appState.activeTab == .submit)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if isCameraTab {
+                Color.black.ignoresSafeArea()
+            } else {
+                NoirAmbientBackdrop(palette: palette)
             }
 
-            // Native iOS Liquid Glass Tab Bar (WhatsApp / Instagram / Phone style)
+            // Active Screen Stack (Schedule, Gallery, Submission stay mounted to preserve live state)
+            ZStack {
+                ScheduleView()
+                    .opacity(appState.activeTab == .schedule ? 1 : 0)
+                    .scaleEffect(appState.activeTab == .schedule ? 1 : 0.985)
+                    .allowsHitTesting(appState.activeTab == .schedule)
+
+                if appState.activeTab == .camera {
+                    CameraView()
+                        .transition(.opacity)
+                }
+
+                GalleryView()
+                    .opacity(appState.activeTab == .gallery ? 1 : 0)
+                    .scaleEffect(appState.activeTab == .gallery ? 1 : 0.985)
+                    .allowsHitTesting(appState.activeTab == .gallery)
+
+                SubmissionView()
+                    .opacity(appState.activeTab == .submit ? 1 : 0)
+                    .scaleEffect(appState.activeTab == .submit ? 1 : 0.985)
+                    .allowsHitTesting(appState.activeTab == .submit)
+            }
+            .animation(LivingMotion.snap, value: appState.activeTab)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !isCameraTab {
+                    floatingTopHeader
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+
+            // Living iOS 27 WhatsApp / Telegram Liquid Glass Navigation Dock
             FloatingTabBar(
                 activeTab: $bindable.activeTab,
                 palette: palette,
                 hasPhoto: appState.activePhoto != nil,
                 batchCount: appState.batchItems.count
-            )
+            ) {
+                appState.settingsOpen = true
+            }
         }
         .sheet(isPresented: $bindable.settingsOpen) {
             SettingsView()
         }
     }
 
-    private var topGlassBar: some View {
+    private var floatingTopHeader: some View {
         HStack(spacing: 10) {
-            SholatCamLogoView(palette: palette, size: 36)
+            // Brand Identity Capsule
+            HStack(spacing: 9) {
+                SholatCamLogoView(palette: palette, size: 32)
 
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text("SholatCam")
-                        .font(.system(size: 16.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.textPrimary)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Text("Sholat")
+                            .foregroundStyle(palette.textPrimary)
+                        Text("Cam")
+                            .foregroundStyle(palette.accent10)
+                    }
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
 
-                    Circle()
-                        .fill(appState.isSyncingDocs ? palette.warning : palette.success)
-                        .frame(width: 6.5, height: 6.5)
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(appState.isSyncingDocs ? palette.accent10 : palette.success)
+                            .frame(width: 5.5, height: 5.5)
+                        Text(appState.profile.namaSiswa.isEmpty ? "Jurnal Ibadah" : appState.profile.namaSiswa)
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.textMuted)
+                            .lineLimit(1)
+                    }
                 }
-
-                let subtitle = [appState.profile.namaSiswa, appState.profile.kelas]
-                    .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                    .joined(separator: " · ")
-
-                Text(subtitle.isEmpty ? "sholat.naan.my.id" : subtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(palette.textMuted)
-                    .lineLimit(1)
             }
+            .padding(.leading, 6)
+            .padding(.trailing, 13)
+            .padding(.vertical, 5)
+            .background(
+                ZStack {
+                    NoirGlassBackdropView(isDark: palette.isDark, style: palette.isDark ? .systemThinMaterialDark : .systemThinMaterialLight)
+                    Capsule().fill(palette.surface30.opacity(palette.isDark ? 0.72 : 0.86))
+                }
+                .clipShape(Capsule())
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(palette.isDark ? 0.24 : 0.65), Color.white.opacity(0.05)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.85
+                    )
+            )
 
-            Spacer()
+            Spacer(minLength: 4)
 
+            // Live Background Upload Morphing Pill
             if !appState.pendingUploads.isEmpty {
-                let uploading = appState.pendingUploads.contains(where: \.isUploading)
+                let uploading = appState.pendingUploads.contains { $0.isUploading }
                 Button {
                     Haptics.light()
                     appState.flushPendingUploads()
+                    appState.showToast(
+                        .info,
+                        uploading
+                            ? "Mengirim \(appState.pendingUploads.count) foto di latar belakang..."
+                            : "Mencoba kirim ulang \(appState.pendingUploads.count) foto tertunda..."
+                    )
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         if uploading {
                             ProgressView()
                                 .controlSize(.mini)
                                 .tint(palette.accent10)
                         } else {
                             Image(systemName: "arrow.clockwise.icloud.fill")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 12, weight: .bold))
                         }
-                        Text(uploading ? "Kirim (\(appState.pendingUploads.count))" : "\(appState.pendingUploads.count) Tertunda")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                        Text(uploading ? "\(appState.pendingUploads.count)" : "Retry \(appState.pendingUploads.count)")
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
                             .monospacedDigit()
                     }
                     .foregroundStyle(palette.accent10)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(palette.accent10.opacity(0.14)))
-                    .overlay(Capsule().strokeBorder(palette.accent10.opacity(0.32), lineWidth: 1))
+                    .padding(.horizontal, 11)
+                    .frame(height: 40)
+                    .background(
+                        Capsule()
+                            .fill(palette.accent10.opacity(0.16))
+                            .overlay(Capsule().strokeBorder(palette.accent10.opacity(0.42), lineWidth: 0.9))
+                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.92))
+                .transition(.scale.combined(with: .opacity))
                 .accessibilityLabel("Status unggahan latar belakang")
             }
 
-            Button {
-                appState.cycleTheme()
-            } label: {
-                Image(systemName: "paintpalette.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(palette.fill))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Ganti tema tampilan")
-
+            // Quick Docs Sync Glass Orb
             Button {
                 Haptics.light()
-                appState.settingsOpen = true
+                Task { await appState.refreshDocsHistory(notify: true) }
             } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(palette.fill))
+                ZStack {
+                    NoirGlassBackdropView(isDark: palette.isDark, style: palette.isDark ? .systemThinMaterialDark : .systemThinMaterialLight)
+                    Circle().fill(palette.surface30.opacity(palette.isDark ? 0.72 : 0.86))
+                    Circle().strokeBorder(Color.white.opacity(palette.isDark ? 0.22 : 0.55), lineWidth: 0.85)
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(appState.isSyncingDocs ? palette.accent10 : palette.textPrimary)
+                        .rotationEffect(.degrees(appState.isSyncingDocs ? 360 : 0))
+                        .animation(
+                            appState.isSyncingDocs
+                                ? .linear(duration: 0.85).repeatForever(autoreverses: false)
+                                : .default,
+                            value: appState.isSyncingDocs
+                        )
+                }
+                .frame(width: 40, height: 40)
+                .clipShape(Circle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Buka pengaturan")
+            .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.90))
+            .disabled(appState.isSyncingDocs)
+            .accessibilityLabel("Sinkronkan riwayat Google Docs")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(palette.surface30.opacity(palette.isDark ? 0.55 : 0.75))
-                .ignoresSafeArea(edges: .top)
-        )
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.separator).frame(height: 1)
-        }
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
 }

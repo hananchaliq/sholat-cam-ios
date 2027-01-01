@@ -108,7 +108,7 @@ final class AppState {
     private var manualHistory: PrayerHistoryMap = [:]
 
     private let defaults: UserDefaults
-    private static let themeKey = "sholatcam_ios_theme_v1"
+    private static let themeKey = "sholatcam_ios_theme_v2"
     static let aspectRatioKey = "sholatcam_ios_camera_aspect_ratio_v1"
     static let customCatatanKey = "sholatcam_ios_custom_catatan_v2"
     private static let profileKey = "sholatcam_ios_profile_v1"

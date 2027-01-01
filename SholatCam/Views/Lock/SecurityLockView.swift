@@ -9,9 +9,11 @@ struct SecurityLockView: View {
         case pin
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: LockStage = .biometric
     @State private var biometricKind: BiometricKind = .none
     @State private var isEvaluatingBiometrics = false
+    @State private var pulseRing = false
     @State private var statusHint: String?
 
     @State private var enteredPin = ""
@@ -21,38 +23,59 @@ struct SecurityLockView: View {
 
     var body: some View {
         ZStack {
-            palette.base60.ignoresSafeArea()
+            NoirAmbientBackdrop(palette: palette)
 
-            VStack {
-                Spacer()
+            VStack(spacing: 0) {
+                // Top Security Status Pill
+                HStack(spacing: 7) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(palette.accent10)
+                    Text("JURNAL PRIBADI · TERKUNCI")
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .tracking(1.1)
+                        .foregroundStyle(palette.textSecondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .noirGlassPill(palette: palette)
+                .padding(.top, 20)
+
+                Spacer(minLength: 16)
 
                 ZStack {
                     if stage == .biometric {
-                        biometricCard
+                        biometricStageView
                             .transition(
                                 .asymmetric(
-                                    insertion: .opacity.combined(with: .scale(scale: 0.96)),
+                                    insertion: .opacity.combined(with: .scale(scale: 0.94)),
                                     removal: .move(edge: .leading).combined(with: .opacity)
                                 )
                             )
                     } else {
-                        pinKeypadCard
+                        pinStageView
                             .transition(
                                 .asymmetric(
                                     insertion: .move(edge: .trailing).combined(with: .opacity),
-                                    removal: .opacity
+                                    removal: .opacity.combined(with: .scale(scale: 0.95))
                                 )
                             )
                     }
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 24)
 
-                Spacer()
+                Spacer(minLength: 24)
             }
         }
         .task {
             storedPinLength = KeychainSecurityService.shared.activePinLength()
             biometricKind = KeychainSecurityService.shared.availableBiometricKind()
+
+            if !reduceMotion {
+                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                    pulseRing = true
+                }
+            }
 
             if KeychainSecurityService.shared.faceIDEnabled && biometricKind != .none {
                 stage = .biometric
@@ -63,137 +86,138 @@ struct SecurityLockView: View {
         }
     }
 
-    private var biometricCard: some View {
-        VStack(spacing: 24) {
-            SholatCamLogoView(palette: palette, size: 64)
-
-            VStack(spacing: 8) {
-                Label("Akses Jurnal Pribadi", systemImage: "lock.shield.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(palette.accent10)
-
-                Text("Membuka dengan \(biometricKind.displayName)")
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.textPrimary)
-                    .multilineTextAlignment(.center)
-
-                Text("Verifikasi \(biometricKind.displayName) akan otomatis beralih ke PIN jika tidak dikenali.")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.center)
-            }
-
+    private var biometricStageView: some View {
+        VStack(spacing: 28) {
             ZStack {
                 Circle()
-                    .fill(palette.accentSoft)
-                    .frame(width: 84, height: 84)
-                    .scaleEffect(isEvaluatingBiometrics ? 1.08 : 0.96)
-                    .animation(
-                        isEvaluatingBiometrics
-                            ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true)
-                            : .default,
-                        value: isEvaluatingBiometrics
+                    .strokeBorder(palette.accent10.opacity(pulseRing ? 0.42 : 0.14), lineWidth: 1.4)
+                    .frame(width: 144, height: 144)
+                    .scaleEffect(pulseRing ? 1.12 : 0.94)
+
+                Circle()
+                    .fill(palette.accent10.opacity(0.10))
+                    .frame(width: 110, height: 110)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(palette.accent10.opacity(0.45), lineWidth: 1.2)
                     )
 
                 Image(systemName: biometricKind.systemImage)
-                    .font(.system(size: 36, weight: .medium))
+                    .font(.system(size: 42, weight: .medium))
                     .foregroundStyle(palette.accent10)
+                    .symbolEffect(.pulse, isActive: isEvaluatingBiometrics)
             }
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
+                Text("Buka dengan \(biometricKind.displayName)")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.textPrimary)
+                    .multilineTextAlignment(.center)
+
+                Text("Akses cepat ke jadwal, kamera GPS, dan arsip Google Docs kamu.")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+            }
+
+            VStack(spacing: 12) {
                 Button {
+                    Haptics.medium()
                     Task { await runBiometricAuth() }
                 } label: {
-                    Label("Pindai \(biometricKind.displayName)", systemImage: biometricKind.systemImage)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(palette.accentForeground)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 48)
-                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(palette.accent10))
+                    HStack(spacing: 9) {
+                        Image(systemName: biometricKind.systemImage)
+                            .font(.system(size: 16, weight: .bold))
+                        Text(isEvaluatingBiometrics ? "Memindai..." : "Pindai \(biometricKind.displayName)")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(palette.accentForeground)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Capsule().fill(palette.accent10))
+                    .shadow(color: palette.accent10.opacity(0.32), radius: 14, y: 6)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle())
                 .disabled(isEvaluatingBiometrics)
 
                 Button {
                     Haptics.light()
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.84)) {
+                    withAnimation(LivingMotion.liquid) {
                         stage = .pin
                     }
                 } label: {
-                    Text("Gunakan PIN SholatCam")
-                        .font(.system(size: 13.5, weight: .semibold))
+                    Text("Masukkan PIN SholatCam")
+                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
+                        .frame(height: 46)
+                        .noirGlassPill(palette: palette)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle())
             }
+            .frame(maxWidth: 320)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 30)
-        .frame(maxWidth: 372)
-        .background(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
     }
 
-    private var pinKeypadCard: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 12) {
-                SholatCamLogoView(palette: palette, size: 58)
+    private var pinStageView: some View {
+        VStack(spacing: 28) {
+            VStack(spacing: 14) {
+                SholatCamLogoView(palette: palette, size: 64)
+                    .shadow(color: palette.accent10.opacity(0.22), radius: 18, y: 8)
 
                 VStack(spacing: 5) {
-                    Label("Akses Jurnal Pribadi", systemImage: "lock.shield.fill")
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundStyle(palette.accent10)
-
-                    Text("Masukkan PIN SholatCam")
-                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                    Text("Masukkan PIN")
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(palette.textPrimary)
 
                     Text(
                         isErrorShaking
-                            ? "PIN tidak cocok, silakan coba lagi."
-                            : (statusHint ?? "Ketuk \(storedPinLength) digit PIN untuk membuka")
+                            ? "PIN tidak cocok, coba lagi."
+                            : (statusHint ?? "Ketuk \(storedPinLength) digit untuk membuka SholatCam")
                     )
-                    .font(.system(size: 12.5, weight: isErrorShaking ? .semibold : .regular))
+                    .font(.system(size: 13, weight: isErrorShaking ? .semibold : .medium))
                     .foregroundStyle(isErrorShaking ? palette.danger : palette.textMuted)
                     .multilineTextAlignment(.center)
                 }
             }
 
-            // Dynamic PIN Dots
-            HStack(spacing: 16) {
+            // Luminous Solar Gold PIN Dots
+            HStack(spacing: 18) {
                 ForEach(0..<storedPinLength, id: \.self) { idx in
                     let filled = idx < enteredPin.count
-                    Circle()
-                        .fill(
-                            isErrorShaking
-                                ? palette.danger
-                                : (filled ? palette.accent10 : Color.clear)
-                        )
-                        .overlay(
+                    ZStack {
+                        if filled && !isErrorShaking {
                             Circle()
-                                .strokeBorder(
-                                    isErrorShaking
-                                        ? palette.danger
-                                        : (filled ? palette.accent10 : palette.borderStrong),
-                                    lineWidth: 2
-                                )
-                        )
-                        .frame(width: 14, height: 14)
-                        .scaleEffect(filled ? 1.18 : 1.0)
-                        .animation(.spring(response: 0.24, dampingFraction: 0.7), value: filled)
+                                .fill(palette.accent10.opacity(0.32))
+                                .frame(width: 26, height: 26)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                        Circle()
+                            .fill(
+                                isErrorShaking
+                                    ? palette.danger
+                                    : (filled ? palette.accent10 : Color.clear)
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        isErrorShaking
+                                            ? palette.danger
+                                            : (filled ? palette.accent10 : palette.borderStrong),
+                                        lineWidth: 1.8
+                                    )
+                            )
+                            .frame(width: 14, height: 14)
+                            .scaleEffect(filled ? 1.15 : 1.0)
+                    }
+                    .frame(width: 26, height: 26)
+                    .animation(LivingMotion.bouncy, value: filled)
                 }
             }
             .offset(x: shakeOffset)
 
-            // Sculpted 3x4 iOS Numeric Keypad
+            // Full-Screen iOS 27 Circular Liquid Glass Keypad
             let rows: [[String]] = [
                 ["1", "2", "3"],
                 ["4", "5", "6"],
@@ -201,28 +225,16 @@ struct SecurityLockView: View {
                 ["bio", "0", "del"]
             ]
 
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 ForEach(rows, id: \.self) { row in
-                    HStack(spacing: 12) {
+                    HStack(spacing: 20) {
                         ForEach(row, id: \.self) { key in
                             keypadCell(key)
                         }
                     }
                 }
             }
-            .frame(maxWidth: 272)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 28)
-        .frame(maxWidth: 372)
-        .background(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
     }
 
     @ViewBuilder
@@ -232,27 +244,25 @@ struct SecurityLockView: View {
                 Button {
                     Haptics.light()
                     statusHint = nil
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                    withAnimation(LivingMotion.liquid) {
                         stage = .biometric
                     }
                     Task { await runBiometricAuth() }
                 } label: {
                     Image(systemName: biometricKind.systemImage)
-                        .font(.system(size: 22, weight: .medium))
+                        .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(palette.accent10)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 62)
+                        .frame(width: 74, height: 74)
                         .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            Circle()
                                 .fill(palette.accentSoft)
+                                .overlay(Circle().strokeBorder(palette.accent10.opacity(0.40), lineWidth: 1))
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.88))
                 .accessibilityLabel("Buka dengan \(biometricKind.displayName)")
             } else {
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 62)
+                Color.clear.frame(width: 74, height: 74)
             }
         } else if key == "del" {
             Button {
@@ -261,53 +271,72 @@ struct SecurityLockView: View {
                 enteredPin.removeLast()
             } label: {
                 Image(systemName: "delete.left.fill")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(palette.textMuted)
-                    .frame(width: 66, height: 66)
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(enteredPin.isEmpty ? palette.textMuted.opacity(0.45) : palette.textPrimary)
+                    .frame(width: 74, height: 74)
                     .background(
                         Circle()
-                            .fill(palette.elevated)
-                            .overlay(Circle().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                            .fill(palette.surface30.opacity(0.85))
+                            .overlay(Circle().strokeBorder(palette.borderSubtle, lineWidth: 0.9))
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.88))
+            .disabled(enteredPin.isEmpty)
             .accessibilityLabel("Hapus digit")
         } else {
             Button {
                 handleDigitTap(key)
             } label: {
                 Text(key)
-                    .font(.system(size: 24, weight: .bold, design: .monospaced))
+                    .font(.system(size: 28, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
-                    .frame(width: 66, height: 66)
+                    .frame(width: 74, height: 74)
                     .background(
                         Circle()
-                            .fill(palette.elevated)
-                            .overlay(Circle().strokeBorder(palette.borderSubtle, lineWidth: 1))
+                            .fill(
+                                LinearGradient(
+                                    colors: [palette.elevated.opacity(0.95), palette.surface30.opacity(0.88)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        LinearGradient(
+                                            colors: [Color.white.opacity(0.20), Color.white.opacity(0.05)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        lineWidth: 0.9
+                                    )
+                            )
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.88))
+            .accessibilityLabel("Angka \(key)")
         }
     }
 
     private func runBiometricAuth() async {
         guard !isEvaluatingBiometrics else { return }
         isEvaluatingBiometrics = true
-        let outcome = await KeychainSecurityService.shared.evaluateBiometrics()
+        let result = await KeychainSecurityService.shared.authenticateBiometrics()
         isEvaluatingBiometrics = false
 
-        switch outcome {
-        case .success:
+        switch result {
+        case .authenticated:
             Haptics.success()
             onUnlock()
         case .fallbackToPin(let reason):
             statusHint = reason
             Haptics.light()
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.84)) {
+            withAnimation(LivingMotion.liquid) {
                 stage = .pin
             }
         case .unavailable:
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.84)) {
+            withAnimation(LivingMotion.liquid) {
                 stage = .pin
             }
         }
@@ -334,15 +363,15 @@ struct SecurityLockView: View {
     private func triggerShakeError() {
         Haptics.error()
         isErrorShaking = true
-        let steps: [CGFloat] = [-11, 11, -8, 8, -4, 4, 0]
+        let steps: [CGFloat] = [-12, 12, -9, 9, -5, 5, 0]
         Task {
             for offset in steps {
-                withAnimation(.linear(duration: 0.055)) {
+                withAnimation(.linear(duration: 0.05)) {
                     shakeOffset = offset
                 }
-                try? await Task.sleep(nanoseconds: 55_000_000)
+                try? await Task.sleep(nanoseconds: 50_000_000)
             }
-            try? await Task.sleep(nanoseconds: 180_000_000)
+            try? await Task.sleep(nanoseconds: 170_000_000)
             isErrorShaking = false
             enteredPin = ""
         }

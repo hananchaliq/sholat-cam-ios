@@ -97,6 +97,11 @@ struct CelestialArcSnapshot: Sendable {
 struct CelestialArcView: View {
     let snapshot: CelestialArcSnapshot
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulseOrb = false
+
+    private let solarGold = Color(hex: 0xFACC15)
+
     private func pointOnArc(t: Double, width: CGFloat, baseY: CGFloat, peakY: CGFloat) -> CGPoint {
         let x0: CGFloat = 14
         let x1: CGFloat = width - 14
@@ -110,13 +115,19 @@ struct CelestialArcView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Lintasan Waktu · \(snapshot.phase.label)")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.8))
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(solarGold)
+                        .frame(width: 6, height: 6)
+                        .shadow(color: solarGold.opacity(0.75), radius: 4)
+                    Text("Lintasan · \(snapshot.phase.label)")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.white.opacity(0.88))
+                }
                 Spacer()
                 Text(snapshot.phase.subtitle)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.5))
+                    .foregroundStyle(Color.white.opacity(0.54))
             }
 
             GeometryReader { geo in
@@ -126,7 +137,7 @@ struct CelestialArcView: View {
                 let currentPt = pointOnArc(t: snapshot.progress, width: w, baseY: baseY, peakY: peakY)
 
                 ZStack {
-                    // Horizon line
+                    // Horizon dashed baseline
                     Path { p in
                         p.move(to: CGPoint(x: 10, y: baseY))
                         p.addLine(to: CGPoint(x: w - 10, y: baseY))
@@ -138,44 +149,57 @@ struct CelestialArcView: View {
                         p.move(to: CGPoint(x: 14, y: baseY))
                         p.addQuadCurve(to: CGPoint(x: w - 14, y: baseY), control: CGPoint(x: w / 2, y: peakY))
                     }
-                    .stroke(Color.white.opacity(0.20), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                    .stroke(Color.white.opacity(0.16), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
 
-                    // Elapsed progress arc
+                    // Elapsed progress arc in Camera Solar Gold
                     Path { p in
                         p.move(to: CGPoint(x: 14, y: baseY))
                         p.addQuadCurve(to: CGPoint(x: w - 14, y: baseY), control: CGPoint(x: w / 2, y: peakY))
                     }
                     .trim(from: 0, to: max(0.02, snapshot.progress))
-                    .stroke(snapshot.phase.arcColor, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                    .stroke(
+                        LinearGradient(
+                            colors: [solarGold.opacity(0.65), solarGold],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: 3.0, lineCap: .round)
+                    )
+                    .shadow(color: solarGold.opacity(0.45), radius: 5)
+                    .animation(LivingMotion.liquid, value: snapshot.progress)
 
                     // 5 Wajib Prayer Nodes
                     ForEach(snapshot.nodes) { node in
                         let pt = pointOnArc(t: node.position, width: w, baseY: baseY, peakY: peakY)
                         Circle()
-                            .fill(node.passed ? snapshot.phase.arcColor : Color(hex: 0x0A1A1B))
-                            .frame(width: node.active ? 9 : 6.5, height: node.active ? 9 : 6.5)
+                            .fill(node.passed ? solarGold : Color(hex: 0x111115))
+                            .frame(width: node.active ? 9.5 : 6.5, height: node.active ? 9.5 : 6.5)
                             .overlay(
                                 Circle()
-                                    .strokeBorder(Color.white.opacity(node.passed ? 0.92 : 0.35), lineWidth: node.active ? 1.6 : 1)
+                                    .strokeBorder(
+                                        node.active ? Color.white : Color.white.opacity(node.passed ? 0.85 : 0.32),
+                                        lineWidth: node.active ? 1.8 : 1
+                                    )
                             )
                             .position(pt)
 
                         Text(node.label)
-                            .font(.system(size: 9, weight: node.active ? .bold : .medium))
-                            .foregroundStyle(node.active ? Color.white : (node.passed ? Color.white.opacity(0.72) : Color.white.opacity(0.45)))
+                            .font(.system(size: 9, weight: node.active ? .bold : .medium, design: .rounded))
+                            .foregroundStyle(node.active ? solarGold : (node.passed ? Color.white.opacity(0.75) : Color.white.opacity(0.42)))
                             .position(x: pt.x, y: 60)
                     }
 
-                    // Live Sun / Lunar Orb
+                    // Breathing Live Solar Orb
                     Circle()
-                        .fill(snapshot.phase.arcColor.opacity(0.26))
-                        .frame(width: 20, height: 20)
+                        .fill(solarGold.opacity(pulseOrb ? 0.32 : 0.14))
+                        .frame(width: pulseOrb ? 26 : 18, height: pulseOrb ? 26 : 18)
                         .position(currentPt)
 
                     Circle()
-                        .fill(snapshot.phase.arcColor)
+                        .fill(solarGold)
                         .frame(width: 11, height: 11)
                         .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.6))
+                        .shadow(color: solarGold.opacity(0.7), radius: 6)
                         .position(currentPt)
                 }
             }
@@ -185,11 +209,17 @@ struct CelestialArcView: View {
         .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.black.opacity(0.22))
+                .fill(Color.black.opacity(0.45))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.9)
                 )
         )
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                pulseOrb = true
+            }
+        }
     }
 }

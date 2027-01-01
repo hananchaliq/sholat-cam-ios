@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Generates a 1024x1024 opaque RGB PNG AppIcon for SholatCam-iOS
-using Nocturne Gold 60-30-10 architectural styling (pure stdlib, zero pip deps).
+Generates 1024x1024 opaque RGB PNG AppIcon AND AppBrandIcon for SholatCam-iOS
+using the signature Camera Noir Gold palette (#000000 / #111115 / #FACC15 / #10B981)
+with pure Python stdlib (zero pip deps).
 """
 
 import math
@@ -9,14 +10,14 @@ import struct
 import zlib
 from pathlib import Path
 
-OUT_PATH = (
+ASSETS_DIR = (
     Path(__file__).resolve().parent.parent
     / "SholatCam"
     / "Resources"
     / "Assets.xcassets"
-    / "AppIcon.appiconset"
-    / "AppIcon-1024.png"
 )
+APP_ICON_PATH = ASSETS_DIR / "AppIcon.appiconset" / "AppIcon-1024.png"
+BRAND_ICON_PATH = ASSETS_DIR / "AppBrandIcon.imageset" / "AppBrandIcon.png"
 
 
 def clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -54,14 +55,18 @@ def write_png_rgb(path: Path, width: int, height: int, rows: list[bytes]) -> Non
 
 def main() -> None:
     size = 1024
-    # Nocturne Gold 60-30-10 palette
-    navy_top = (20.0, 30.0, 50.0)
-    navy_bot = (11.0, 16.0, 27.0)
-    slate_frame = (34.0, 46.0, 74.0)
-    white_body = (244.0, 247.0, 251.0)
-    lens_dark = (15.0, 22.0, 38.0)
-    brass_gold = (224.0, 176.0, 92.0)
-    brass_hi = (242.0, 206.0, 134.0)
+    # Camera Noir Gold palette (matches CameraView #000000 / #111115 / #FACC15 / #10B981)
+    obsidian_top = (18.0, 18.0, 23.0)       # #121217
+    obsidian_bot = (0.0, 0.0, 0.0)          # #000000 pure OLED black
+    carbon_glow = (32.0, 30.0, 24.0)        # warm obsidian carbon halo
+    titanium_top = (36.0, 36.0, 44.0)       # camera chassis top
+    titanium_bot = (17.0, 17.0, 22.0)       # camera chassis bottom
+    rim_spec = (255.0, 246.0, 214.0)        # specular hairline highlight
+    lens_void = (6.0, 6.0, 9.0)             # deep optical lens glass
+    lens_ring = (48.0, 48.0, 56.0)          # machined aperture barrel
+    solar_gold = (250.0, 204.0, 21.0)       # #FACC15 camera accent
+    solar_hi = (254.0, 240.0, 138.0)        # #FEF08A warm highlight
+    emerald_live = (16.0, 185.0, 129.0)     # #10B981 live GPS/sync indicator
 
     rows: list[bytes] = []
     inv = 1.0 / size
@@ -70,50 +75,91 @@ def main() -> None:
         ny = (y + 0.5) * inv
         cy = ny - 0.5
         row = bytearray(size * 3)
-        base_grad = mix(navy_top, navy_bot, ny)
+        base_grad = mix(obsidian_top, obsidian_bot, smoothstep(0.0, 1.0, ny))
 
         for x in range(size):
             nx = (x + 0.5) * inv
             cx = nx - 0.5
 
-            # Subtle radial architectural glow behind emblem
-            rad = math.hypot(cx, cy + 0.04)
-            col = mix(base_grad, slate_frame, (1.0 - smoothstep(0.08, 0.56, rad)) * 0.65)
+            # Warm solar-gold subtle ambient glow behind camera body
+            rad = math.hypot(cx, cy + 0.02)
+            col = mix(base_grad, carbon_glow, (1.0 - smoothstep(0.06, 0.58, rad)) * 0.85)
+            gold_aura = (1.0 - smoothstep(0.08, 0.46, rad)) * 0.14
+            col = mix(col, solar_gold, gold_aura)
 
-            # Subtle hairline architectural ring
-            ring_d = abs(math.hypot(cx, cy) - 0.405)
-            ring_a = (1.0 - smoothstep(0.002, 0.005, ring_d)) * 0.25
-            col = mix(col, brass_gold, ring_a)
+            # Outer precision viewfinder ring (subtle solar gold hairline)
+            outer_ring_d = abs(math.hypot(cx, cy) - 0.415)
+            outer_ring_a = (1.0 - smoothstep(0.0018, 0.0042, outer_ring_d)) * 0.34
+            col = mix(col, solar_gold, outer_ring_a)
 
-            # Camera top viewfinder bump
-            bump_d = sd_rounded_box(cx, cy + 0.165, 0.115, 0.06, 0.032)
-            # Camera main body
-            body_d = sd_rounded_box(cx, cy + 0.025, 0.285, 0.20, 0.072)
+            # Four subtle camera corner reticle brackets inside outer ring
+            ret_r = math.hypot(cx, cy)
+            if 0.36 < ret_r < 0.405:
+                ang = abs(math.atan2(abs(cy), abs(cx)) - math.pi * 0.25)
+                if ang < 0.12:
+                    tick_d = abs(ret_r - 0.388)
+                    tick_a = (1.0 - smoothstep(0.002, 0.005, tick_d)) * 0.28
+                    col = mix(col, rim_spec, tick_a)
+
+            # Camera viewfinder hump + main rounded chassis
+            bump_d = sd_rounded_box(cx, cy + 0.165, 0.118, 0.062, 0.034)
+            body_d = sd_rounded_box(cx, cy + 0.022, 0.292, 0.205, 0.076)
             cam_d = min(body_d, bump_d)
             cam_a = 1.0 - smoothstep(-0.002, 0.002, cam_d)
             if cam_a > 0.0:
-                body_shade = mix(white_body, (224.0, 232.0, 244.0), smoothstep(-0.18, 0.22, cy))
+                body_shade = mix(titanium_top, titanium_bot, smoothstep(-0.20, 0.22, cy))
                 col = mix(col, body_shade, cam_a)
+                # Specular 152deg rim highlight on chassis edge
+                rim_a = (1.0 - smoothstep(0.0, 0.008, abs(cam_d))) * (0.42 if (cx + cy) < 0.05 else 0.14)
+                col = mix(col, rim_spec, rim_a * cam_a)
 
-            # Outer dark lens aperture
-            lens_r = math.hypot(cx, cy + 0.025)
-            lens_a = 1.0 - smoothstep(0.118, 0.123, lens_r)
-            if lens_a > 0.0:
-                col = mix(col, lens_dark, lens_a)
+            # Outer machined aperture ring
+            lens_r = math.hypot(cx, cy + 0.022)
+            barrel_a = 1.0 - smoothstep(0.142, 0.147, lens_r)
+            if barrel_a > 0.0:
+                col = mix(col, lens_ring, barrel_a)
+                # Thin solar-gold optical bezel ring
+                bezel_d = abs(lens_r - 0.138)
+                bezel_a = (1.0 - smoothstep(0.002, 0.005, bezel_d)) * 0.72
+                col = mix(col, solar_gold, bezel_a)
 
-            # Warm brass gold crescent inside lens
-            outer_c = math.hypot(cx - 0.006, cy + 0.025)
-            cut_c = math.hypot(cx - 0.042, cy + 0.006)
-            crescent_a = (1.0 - smoothstep(0.070, 0.075, outer_c)) * smoothstep(0.056, 0.061, cut_c)
+            # Inner deep obsidian lens glass
+            glass_a = 1.0 - smoothstep(0.122, 0.127, lens_r)
+            if glass_a > 0.0:
+                lens_grad = mix((16.0, 16.0, 22.0), lens_void, smoothstep(-0.10, 0.12, cy + 0.022))
+                col = mix(col, lens_grad, glass_a)
+                # Subtle glass lens reflection arc top-left
+                refl_r = math.hypot(cx + 0.036, cy + 0.058)
+                refl_a = (1.0 - smoothstep(0.015, 0.045, refl_r)) * 0.14
+                col = mix(col, rim_spec, refl_a * glass_a)
+
+            # Signature Solar Gold (#FACC15) Crescent inside lens
+            outer_c = math.hypot(cx - 0.008, cy + 0.022)
+            cut_c = math.hypot(cx - 0.046, cy + 0.002)
+            crescent_a = (1.0 - smoothstep(0.072, 0.077, outer_c)) * smoothstep(0.056, 0.061, cut_c)
             if crescent_a > 0.0:
-                gold_col = mix(brass_hi, brass_gold, smoothstep(-0.08, 0.08, cy))
+                gold_col = mix(solar_hi, solar_gold, smoothstep(-0.08, 0.08, cy + 0.022))
                 col = mix(col, gold_col, crescent_a)
 
-            # Gold status indicator dot (top-right of camera body)
-            dot_r = math.hypot(cx - 0.195, cy + 0.105)
-            dot_a = 1.0 - smoothstep(0.023, 0.027, dot_r)
+            # Tiny star glint beside crescent
+            star_d = math.hypot(cx - 0.042, cy + 0.045)
+            star_a = 1.0 - smoothstep(0.009, 0.013, star_d)
+            if star_a > 0.0:
+                col = mix(col, solar_hi, star_a)
+
+            # Solar Gold / Emerald live status dot (top-right of camera body)
+            dot_r = math.hypot(cx - 0.200, cy + 0.106)
+            dot_glow = (1.0 - smoothstep(0.022, 0.058, dot_r)) * 0.35
+            col = mix(col, solar_gold, dot_glow)
+            dot_a = 1.0 - smoothstep(0.022, 0.026, dot_r)
             if dot_a > 0.0:
-                col = mix(col, brass_gold, dot_a)
+                col = mix(col, solar_gold, dot_a)
+
+            # Tiny emerald live GPS pill dot on top-left of camera body
+            gps_r = math.hypot(cx + 0.200, cy + 0.106)
+            gps_a = 1.0 - smoothstep(0.013, 0.017, gps_r)
+            if gps_a > 0.0:
+                col = mix(col, emerald_live, gps_a)
 
             idx = x * 3
             row[idx] = int(clamp(col[0], 0.0, 255.0))
@@ -122,8 +168,9 @@ def main() -> None:
 
         rows.append(bytes(row))
 
-    write_png_rgb(OUT_PATH, size, size, rows)
-    print(f"Generated opaque 1024x1024 RGB AppIcon at {OUT_PATH}")
+    write_png_rgb(APP_ICON_PATH, size, size, rows)
+    write_png_rgb(BRAND_ICON_PATH, size, size, rows)
+    print(f"Generated Camera Noir Gold 1024x1024 RGB icons at {APP_ICON_PATH} and {BRAND_ICON_PATH}")
 
 
 if __name__ == "__main__":

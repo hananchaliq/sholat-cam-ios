@@ -34,36 +34,50 @@ struct GalleryView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
-                headerRow
-                uploadPickerCard
-                optionsCard
+                studioHeroDropzone
+                    .staggeredEntrance(index: 0)
+
+                pipelineToggleStrip
+                    .staggeredEntrance(index: 1)
 
                 if let errorMessage = appState.batchErrorMessage {
                     HStack(spacing: 10) {
                         Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(palette.danger)
                         Text(errorMessage)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(palette.danger)
-                        Spacer()
+                        Spacer(minLength: 0)
                     }
                     .padding(14)
                     .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(palette.dangerSoft)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(palette.danger.opacity(0.35), lineWidth: 0.9)
+                            )
                     )
+                    .transition(.scale(scale: 0.95).combined(with: .opacity))
                 }
 
                 if !annotatedItems.isEmpty {
-                    queueToolbar
+                    batchDispatchDock
+                        .staggeredEntrance(index: 2)
+
                     queueList
+                        .staggeredEntrance(index: 3)
+                } else {
+                    emptyWorkflowHints
+                        .staggeredEntrance(index: 2)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 108)
+            .padding(.top, 4)
+            .padding(.bottom, 114)
         }
         .onChange(of: selectedPickerItems) { _, newItems in
             guard !newItems.isEmpty else { return }
@@ -83,360 +97,389 @@ struct GalleryView: View {
         }
     }
 
-    private var headerRow: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Galeri Batch")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
-                .foregroundStyle(palette.textPrimary)
-            Text("OCR watermark AI Gemini, urut tanggal lama → baru, & kirim otomatis.")
-                .font(.system(size: 12.5))
-                .foregroundStyle(palette.textMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 2)
-    }
+    // MARK: - 1. Studio Batch Dropzone Hero
 
-    private var uploadPickerCard: some View {
-        PhotosPicker(
-            selection: $selectedPickerItems,
-            maxSelectionCount: 100,
-            matching: .images
-        ) {
-            VStack(spacing: 12) {
-                Image(systemName: "photo.badge.plus.fill")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(palette.accent10)
-                    .frame(width: 54, height: 54)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(palette.accentSoft)
-                    )
+    private var studioHeroDropzone: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text("BATCH STUDIO")
+                            .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                            .tracking(1.1)
+                            .foregroundStyle(palette.accentForeground)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(palette.accent10))
 
-                VStack(spacing: 4) {
-                    if let progress = appState.batchImportProgress {
-                        Text("Menganalisis \(progress.done) / \(progress.total) foto...")
-                            .font(.system(size: 15.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.textPrimary)
-                    } else {
-                        Text("Import 1 atau Banyak Foto (50–100+)")
-                            .font(.system(size: 15.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.textPrimary)
+                        if !annotatedItems.isEmpty {
+                            Text("\(annotatedItems.count) foto")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.textSecondary)
+                        }
                     }
 
-                    Text("Ketuk untuk memilih dari Galeri iPhone. AI membaca tanggal & jam 24h dari watermark gambar.")
-                        .font(.system(size: 12))
+                    Text("Impor Galeri")
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+
+                    Text("Baca watermark & EXIF otomatis, urut lama → baru, lalu kirim massal ke Google Docs.")
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
                         .foregroundStyle(palette.textMuted)
-                        .multilineTextAlignment(.center)
                 }
 
-                if let progress = appState.batchImportProgress, progress.total > 0 {
-                    let ratio = Double(progress.done) / Double(progress.total)
-                    VStack(spacing: 4) {
-                        ProgressView(value: ratio)
-                            .tint(palette.accent10)
-                        Text("\(Int(round(ratio * 100)))% selesai")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(palette.accent10)
-                    }
-                    .padding(.top, 4)
+                Spacer(minLength: 4)
+
+                ZStack {
+                    Circle()
+                        .fill(palette.accentSoft)
+                        .frame(width: 48, height: 48)
+                        .overlay(Circle().strokeBorder(palette.accent10.opacity(0.38), lineWidth: 1))
+                    Image(systemName: "photo.stack.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(palette.accent10)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .padding(22)
-            .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(palette.surface30)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(
-                                palette.borderStrong,
-                                style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
-                            )
+
+            if let progress = appState.batchImportProgress {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .tint(palette.accent10)
+                            Text("Menganalisis foto...")
+                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                        Spacer()
+                        Text("\(progress.done)/\(progress.total)")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accent10)
+                    }
+                    SolarProgressRail(
+                        progress: Double(progress.done) / Double(max(1, progress.total)),
+                        palette: palette,
+                        height: 6
                     )
-            )
+                }
+                .padding(13)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(palette.base60.opacity(0.72))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.accent10.opacity(0.35), lineWidth: 0.9))
+                )
+            } else {
+                PhotosPicker(
+                    selection: $selectedPickerItems,
+                    maxSelectionCount: 20,
+                    matching: .images,
+                    photoLibrary: .shared()
+                ) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 18, weight: .bold))
+                        Text(annotatedItems.isEmpty ? "Pilih Foto dari Galeri iPhone" : "Pilih Ulang / Tambah Foto")
+                            .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                        Spacer(minLength: 4)
+                        Text("Maks 20")
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(palette.accentForeground.opacity(0.14)))
+                    }
+                    .foregroundStyle(palette.accentForeground)
+                    .padding(.horizontal, 16)
+                    .frame(height: 52)
+                    .background(Capsule().fill(palette.accent10))
+                    .shadow(color: palette.accent10.opacity(0.30), radius: 12, y: 5)
+                }
+                .buttonStyle(TactileSpringButtonStyle())
+                .disabled(appState.batchSendingStatus != nil)
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(appState.batchImportProgress != nil || appState.batchSendingStatus != nil)
+        .padding(18)
+        .noirGlassCard(palette: palette, cornerRadius: 28, tintAccent: true)
     }
 
-    private var optionsCard: some View {
+    // MARK: - 2. Pipeline Tactile Toggle Pills
+
+    private var pipelineToggleStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button {
+                togglePill(
+                    icon: "sparkles",
+                    title: "AI Deteksi",
+                    isActive: useAI
+                ) {
                     Haptics.selection()
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                    withAnimation(LivingMotion.liquid) {
                         useAI.toggle()
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 12, weight: .bold))
-                        Text("AI OCR")
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                        Circle()
-                            .fill(useAI ? palette.accentForeground : palette.textMuted)
-                            .frame(width: 6, height: 6)
-                    }
-                    .foregroundStyle(useAI ? palette.accentForeground : palette.textSecondary)
-                    .padding(.horizontal, 14)
-                    .frame(height: 40)
-                    .background(
-                        Capsule()
-                            .fill(useAI ? palette.accent10 : palette.surface30)
-                            .overlay(Capsule().strokeBorder(useAI ? Color.clear : palette.borderSubtle, lineWidth: 1))
-                    )
                 }
-                .buttonStyle(.plain)
 
-                Button {
+                togglePill(
+                    icon: "mappin.and.ellipse",
+                    title: "Watermark GPS",
+                    isActive: applyWatermark
+                ) {
                     Haptics.selection()
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                    withAnimation(LivingMotion.liquid) {
                         applyWatermark.toggle()
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "mappin.and.ellipse")
-                            .font(.system(size: 12, weight: .bold))
-                        Text("Watermark GPS")
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                    }
-                    .foregroundStyle(applyWatermark ? palette.accentForeground : palette.textSecondary)
-                    .padding(.horizontal, 14)
-                    .frame(height: 40)
-                    .background(
-                        Capsule()
-                            .fill(applyWatermark ? palette.accent10 : palette.surface30)
-                            .overlay(Capsule().strokeBorder(applyWatermark ? Color.clear : palette.borderSubtle, lineWidth: 1))
-                    )
                 }
-                .buttonStyle(.plain)
 
                 if skippedCount > 0 {
-                    Button {
+                    togglePill(
+                        icon: "line.3.horizontal.decrease.circle.fill",
+                        title: onlyPendingUnique ? "Baru Saja (\(eligibleItems.count))" : "Semua (\(annotatedItems.count))",
+                        isActive: onlyPendingUnique
+                    ) {
                         Haptics.selection()
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                        withAnimation(LivingMotion.liquid) {
                             onlyPendingUnique.toggle()
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                                .font(.system(size: 12, weight: .bold))
-                            Text(onlyPendingUnique ? "Baru Saja (\(eligibleItems.count))" : "Semua (\(annotatedItems.count))")
-                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                        }
-                        .foregroundStyle(onlyPendingUnique ? palette.accent10 : palette.textSecondary)
-                        .padding(.horizontal, 14)
-                        .frame(height: 40)
-                        .background(
-                            Capsule()
-                                .fill(onlyPendingUnique ? palette.accentSoft : palette.surface30)
-                                .overlay(Capsule().strokeBorder(onlyPendingUnique ? palette.accent10.opacity(0.4) : palette.borderSubtle, lineWidth: 1))
-                        )
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(.vertical, 2)
         }
     }
 
-    private var queueToolbar: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("\(eligibleItems.count) siap kirim")
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundStyle(palette.textPrimary)
+    private func togglePill(icon: String, title: String, isActive: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .bold))
+                Text(title)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(isActive ? palette.accentForeground : palette.textSecondary)
+            .padding(.horizontal, 14)
+            .frame(height: 38)
+            .noirGlassPill(palette: palette, isActive: isActive)
+        }
+        .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.93))
+    }
 
-                if skippedCount > 0 {
-                    Text("(\(skippedCount) sudah di Docs)")
-                        .font(.system(size: 12, design: .monospaced))
+    // MARK: - 3. Batch Dispatch Dock
+
+    private var batchDispatchDock: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("\(eligibleItems.count) Siap Kirim")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.textPrimary)
+
+                        if skippedCount > 0 {
+                            Text("\(skippedCount) di Docs")
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.success)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
+                                .background(Capsule().fill(palette.successSoft))
+                        }
+                    }
+
+                    Text("Urutan otomatis: lama → baru")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(palette.textMuted)
                 }
 
                 Spacer()
 
-                Text("Lama → Baru")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(palette.fill))
-            }
-
-            HStack(spacing: 8) {
-                if skippedCount > 0 {
-                    Button {
-                        Haptics.selection()
-                        onlyPendingUnique.toggle()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                            Text(onlyPendingUnique ? "Filter Docs (\(skippedCount))" : "Semua")
-                        }
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(onlyPendingUnique ? palette.accent10 : palette.textSecondary)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 42)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(onlyPendingUnique ? palette.accentSoft : palette.base60)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 Button {
                     Haptics.light()
-                    appState.batchItems = []
+                    withAnimation(LivingMotion.liquid) {
+                        appState.batchItems.removeAll()
+                        appState.batchErrorMessage = nil
+                    }
                 } label: {
                     Image(systemName: "trash")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.textMuted)
-                        .frame(width: 42, height: 42)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(palette.base60)
-                        )
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(palette.danger)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(palette.dangerSoft))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Hapus semua antrian")
+                .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.88))
+                .disabled(appState.batchSendingStatus != nil)
+                .accessibilityLabel("Bersihkan antrean galeri")
+            }
 
-                if !eligibleItems.isEmpty {
-                    Button {
-                        Task { await sendAllEligible() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if let sending = appState.batchSendingStatus {
-                                ProgressView()
-                                    .tint(palette.accentForeground)
-                                Text("\(sending.current)/\(sending.total)")
-                                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                            } else {
-                                Image(systemName: "paperplane.fill")
-                                Text("Kirim Semua (\(eligibleItems.count))")
-                                    .font(.system(size: 13, weight: .bold))
-                            }
-                        }
-                        .foregroundStyle(palette.accentForeground)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 42)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(palette.accent10)
-                        )
+            if let sending = appState.batchSendingStatus {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(palette.accent10)
+                        Text("Mengirim \(sending.label)")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+                            .lineLimit(1)
+                        Spacer()
+                        Text("\(sending.current)/\(sending.total)")
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accent10)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(appState.batchSendingStatus != nil)
+                    SolarProgressRail(
+                        progress: Double(sending.current) / Double(max(1, sending.total)),
+                        palette: palette,
+                        height: 6
+                    )
                 }
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(palette.base60.opacity(0.75))
+                )
+            } else {
+                Button {
+                    Task { await sendAllEligible() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 13.5, weight: .bold))
+                        Text("Kirim \(eligibleItems.count) Foto ke Google Docs")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(eligibleItems.isEmpty ? palette.textMuted : palette.accentForeground)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(
+                        Capsule()
+                            .fill(eligibleItems.isEmpty ? palette.fill : palette.accent10)
+                    )
+                    .shadow(color: eligibleItems.isEmpty ? .clear : palette.accent10.opacity(0.28), radius: 10, y: 4)
+                }
+                .buttonStyle(TactileSpringButtonStyle())
+                .disabled(eligibleItems.isEmpty)
             }
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
+        .padding(16)
+        .noirGlassCard(palette: palette, cornerRadius: 24)
     }
 
+    // MARK: - 4. Queue Cards
+
     private var queueList: some View {
-        LazyVStack(spacing: 10) {
+        LazyVStack(spacing: 12) {
             ForEach(visibleItems) { item in
                 batchRowCard(item)
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
         }
+        .animation(LivingMotion.liquid, value: visibleItems.map(\.id))
     }
 
     private func batchRowCard(_ item: BatchPhotoItem) -> some View {
         let isSkipped = item.isDuplicate || item.alreadySubmitted
 
         return HStack(alignment: .top, spacing: 12) {
+            // Thumbnail Preview (tappable lightbox)
             Button {
-                lightboxPhoto = (
-                    item.photo.jpegData,
-                    "\(item.jenisIbadah.docsTabName) · \(item.tanggal) \(item.waktu)"
-                )
+                Haptics.light()
+                lightboxPhoto = (item.photo.jpegData, "\(item.jenisIbadah.docsTabName) · \(item.tanggal) \(item.waktu)")
             } label: {
                 ZStack(alignment: .bottomTrailing) {
                     if let uiImage = UIImage(data: item.photo.jpegData) {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFill()
+                            .frame(width: 72, height: 94)
+                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .strokeBorder(palette.borderStrong, lineWidth: 0.9)
+                            )
                     } else {
-                        palette.elevated
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .fill(palette.elevated)
+                            .frame(width: 72, height: 94)
                     }
+
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(4)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(.black.opacity(0.6)))
-                        .padding(4)
+                        .padding(4.5)
+                        .background(Circle().fill(Color.black.opacity(0.65)))
+                        .padding(5)
                 }
-                .frame(width: 68, height: 84)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.94))
 
             VStack(alignment: .leading, spacing: 8) {
+                // Row 1: Prayer Tab Menu + Detail + Delete
                 HStack(spacing: 6) {
                     Menu {
                         ForEach(PrayerType.docsTabCases) { tab in
-                            Button(tab.docsTabName) {
+                            Button(tab.displayLabel) {
+                                Haptics.selection()
                                 updateItem(item.id) { $0.jenisIbadah = tab }
                             }
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(item.jenisIbadah.docsTabName)
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                .lineLimit(1)
-                            Image(systemName: "chevron.up.chevron.down")
+                            Text(item.jenisIbadah.shortLabel)
+                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.accent10)
+                            Image(systemName: "chevron.down")
                                 .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(palette.accent10.opacity(0.8))
                         }
-                        .foregroundStyle(palette.textPrimary)
-                        .padding(.horizontal, 9)
-                        .frame(minHeight: 32)
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
                         .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(palette.base60)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .strokeBorder(palette.borderStrong, lineWidth: 1)
-                                )
+                            Capsule()
+                                .fill(palette.accentSoft)
+                                .overlay(Capsule().strokeBorder(palette.accent10.opacity(0.38), lineWidth: 0.9))
                         )
                     }
 
-                    Spacer()
-
-                    Button {
-                        appState.selectBatchItemForSubmit(item)
-                    } label: {
-                        Text("Detail")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 32)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(palette.base60))
-                    }
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 4)
 
                     Button {
                         Haptics.light()
-                        appState.batchItems.removeAll { $0.id == item.id }
+                        appState.selectBatchItemForSubmit(item)
                     } label: {
-                        Image(systemName: "trash")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.textMuted)
-                            .frame(width: 32, height: 32)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(palette.base60))
+                        Text("Edit")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                            .background(
+                                Capsule()
+                                    .fill(palette.elevated)
+                                    .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 0.85))
+                            )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.90))
+
+                    Button {
+                        Haptics.light()
+                        withAnimation(LivingMotion.liquid) {
+                            appState.batchItems.removeAll { $0.id == item.id }
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(palette.textMuted)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(palette.elevated))
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.88))
                     .accessibilityLabel("Hapus foto ini")
                 }
 
-                // Inline Date & Time Editors
+                // Row 2: Compact Date & Time Pickers
                 HStack(spacing: 6) {
                     DatePicker(
                         "",
@@ -452,8 +495,9 @@ struct GalleryView: View {
                         displayedComponents: .date
                     )
                     .labelsHidden()
-                    .scaleEffect(0.88, anchor: .leading)
-                    .frame(height: 32)
+                    .tint(palette.accent10)
+                    .scaleEffect(0.86, anchor: .leading)
+                    .frame(height: 30)
 
                     DatePicker(
                         "",
@@ -469,11 +513,12 @@ struct GalleryView: View {
                         displayedComponents: .hourAndMinute
                     )
                     .labelsHidden()
-                    .scaleEffect(0.88, anchor: .leading)
-                    .frame(height: 32)
+                    .tint(palette.accent10)
+                    .scaleEffect(0.86, anchor: .leading)
+                    .frame(height: 30)
                 }
 
-                // Inline Catatan Selector (AI-detected situation per photo)
+                // Row 3: AI Catatan Selector
                 HStack(spacing: 6) {
                     if item.aiCatatanDetected {
                         HStack(spacing: 3) {
@@ -485,10 +530,7 @@ struct GalleryView: View {
                         .foregroundStyle(palette.accent10)
                         .padding(.horizontal, 7)
                         .frame(height: 28)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(palette.accentSoft)
-                        )
+                        .background(Capsule().fill(palette.accentSoft))
                     }
 
                     Menu {
@@ -501,7 +543,7 @@ struct GalleryView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Text(item.catatan)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
                             Spacer(minLength: 2)
@@ -509,72 +551,96 @@ struct GalleryView: View {
                                 .font(.system(size: 8.5, weight: .bold))
                                 .foregroundStyle(palette.textMuted)
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 9)
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(palette.base60)
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(palette.base60.opacity(0.72))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .strokeBorder(palette.borderSubtle, lineWidth: 0.85)
                                 )
                         )
                     }
                 }
 
-                // Status badges
+                // Row 4: Status Chips
                 HStack(spacing: 6) {
                     if let quality = item.aiPhotoQuality, quality != "good" {
-                        Text(quality == "dark" ? "Foto Gelap" : quality == "blurry" ? "Buram" : "Cek Foto")
-                            .font(.system(size: 10, weight: .bold))
+                        Text(quality == "dark" ? "Gelap" : quality == "blurry" ? "Buram" : "Cek Foto")
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(palette.warning)
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 2.5)
                             .background(Capsule().fill(palette.warning.opacity(0.16)))
                     }
                     if item.alreadySubmitted {
-                        Label("Sudah di Docs", systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 10, weight: .bold))
+                        Label("Di Docs", systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(palette.success)
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 2.5)
                             .background(Capsule().fill(palette.successSoft))
                     }
                     if item.timeReadFailed {
-                        Text("Cek Waktu Manual")
-                            .font(.system(size: 10, weight: .bold))
+                        Text("Cek Waktu")
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(palette.danger)
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 2.5)
                             .background(Capsule().fill(palette.dangerSoft))
                     }
                     if item.isDuplicate && !item.alreadySubmitted {
                         Text("Duplikat")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(palette.warning)
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 2.5)
                             .background(Capsule().fill(palette.warning.opacity(0.16)))
                     }
                     Text(item.aiReason ?? item.detectionReason)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 10, design: .rounded))
                         .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
                 }
             }
         }
-        .padding(12)
-        .opacity(isSkipped ? 0.78 : 1.0)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
+        .padding(13)
+        .opacity(isSkipped ? 0.72 : 1.0)
+        .noirGlassCard(palette: palette, cornerRadius: 22, tintAccent: !isSkipped && !item.timeReadFailed)
     }
+
+    // MARK: - 5. Empty State Feature Bento
+
+    private var emptyWorkflowHints: some View {
+        HStack(spacing: 10) {
+            hintTile(icon: "sparkles", title: "Auto-OCR", desc: "Baca jam & jenis sholat dari watermark")
+            hintTile(icon: "arrow.up.arrow.down", title: "Urut Rapi", desc: "Disusun kronologis lama ke baru")
+        }
+    }
+
+    private func hintTile(icon: String, title: String, desc: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(palette.accent10)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(palette.accentSoft))
+            Text(title)
+                .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
+            Text(desc)
+                .font(.system(size: 11.5, design: .rounded))
+                .foregroundStyle(palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .noirGlassCard(palette: palette, cornerRadius: 20)
+    }
+
+    // MARK: - Logic Helpers
 
     private func updateItem(_ id: UUID, mutate: (inout BatchPhotoItem) -> Void) {
         appState.batchItems = appState.batchItems.map { item in
@@ -698,7 +764,6 @@ struct GalleryView: View {
             appState.batchErrorMessage = "\(failedCount) file gagal dibaca."
         }
 
-        // Refresh Google Docs history as single source of truth before deduplicating
         await appState.refreshDocsHistory(notify: false)
         let merged = PrayerDetector.annotateAndSortBatch(built, against: appState.history)
             .filter { $0.timeReadFailed || !$0.isDuplicate }

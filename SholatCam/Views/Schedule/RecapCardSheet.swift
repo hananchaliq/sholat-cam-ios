@@ -9,6 +9,8 @@ struct RecapCardSheet: View {
     let onSaved: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Namespace private var aspectNamespace
+
     @State private var isStoryAspect = false
     @State private var renderedImage: UIImage?
     @State private var savedToPhotos = false
@@ -16,82 +18,98 @@ struct RecapCardSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Picker("Format Kartu", selection: $isStoryAspect) {
-                    Text("1:1 Post / Feed").tag(false)
-                    Text("9:16 Story").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
+            ZStack {
+                NoirAmbientBackdrop(palette: palette)
 
-                if let renderedImage {
-                    Image(uiImage: renderedImage)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .strokeBorder(palette.borderStrong, lineWidth: 1)
-                        )
-                        .padding(.horizontal, 16)
-                        .frame(maxHeight: 430)
-                } else {
-                    ProgressView()
-                        .tint(palette.accent10)
-                        .frame(height: 300)
-                }
-
-                HStack(spacing: 10) {
-                    Button {
-                        saveToPhotos()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: savedToPhotos ? "checkmark.circle.fill" : "square.and.arrow.down")
-                                .font(.system(size: 14, weight: .bold))
-                            Text(savedToPhotos ? "Tersimpan di Galeri" : "Simpan ke Galeri")
-                                .font(.system(size: 13.5, weight: .bold))
-                        }
-                        .foregroundStyle(palette.accentForeground)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(palette.accent10)
-                        )
+                VStack(spacing: 16) {
+                    // Custom Liquid Glass Aspect Switcher
+                    HStack(spacing: 6) {
+                        aspectPill(title: "1:1 Feed", icon: "square.fill", isStory: false)
+                        aspectPill(title: "9:16 Story", icon: "rectangle.portrait.fill", isStory: true)
                     }
-                    .buttonStyle(.plain)
+                    .padding(4)
+                    .background(
+                        Capsule()
+                            .fill(palette.surface30.opacity(0.92))
+                            .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 0.9))
+                    )
+                    .padding(.horizontal, 16)
 
                     if let renderedImage {
-                        ShareLink(
-                            item: Image(uiImage: renderedImage),
-                            preview: SharePreview("Rekap Istiqomah SholatCam", image: Image(uiImage: renderedImage))
-                        ) {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(palette.textPrimary)
-                                .frame(width: 52, height: 48)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(palette.surface30)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                                        )
-                                )
+                        Image(uiImage: renderedImage)
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .strokeBorder(
+                                        LinearGradient(
+                                            colors: [palette.accent10.opacity(0.55), Color.white.opacity(0.14)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        lineWidth: 1.2
+                                    )
+                            )
+                            .shadow(color: Color.black.opacity(0.55), radius: 24, y: 12)
+                            .padding(.horizontal, 16)
+                            .frame(maxHeight: 430)
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    } else {
+                        ProgressView()
+                            .tint(palette.accent10)
+                            .frame(height: 300)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            saveToPhotos()
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: savedToPhotos ? "checkmark.circle.fill" : "square.and.arrow.down")
+                                    .font(.system(size: 14.5, weight: .bold))
+                                    .symbolEffect(.bounce, value: savedToPhotos)
+                                Text(savedToPhotos ? "Tersimpan di Galeri" : "Simpan ke Galeri")
+                                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                            }
+                            .foregroundStyle(savedToPhotos ? palette.successForeground : palette.accentForeground)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(
+                                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                    .fill(savedToPhotos ? palette.success : palette.accent10)
+                                    .shadow(color: (savedToPhotos ? palette.success : palette.accent10).opacity(0.32), radius: 12, y: 4)
+                            )
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.97))
+
+                        if let renderedImage {
+                            ShareLink(
+                                item: Image(uiImage: renderedImage),
+                                preview: SharePreview("Rekap Istiqomah SholatCam", image: Image(uiImage: renderedImage))
+                            ) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(palette.textPrimary)
+                                    .frame(width: 54, height: 50)
+                                    .noirGlassCard(palette: palette, cornerRadius: 17, elevated: true)
+                            }
+                            .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.94))
                         }
                     }
+                    .padding(.horizontal, 16)
+
+                    Spacer(minLength: 8)
                 }
-                .padding(.horizontal, 16)
-                Spacer(minLength: 8)
+                .padding(.top, 12)
             }
-            .padding(.top, 12)
-            .background(palette.base60.ignoresSafeArea())
             .navigationTitle("Kartu Rekap Istiqomah")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Tutup") { dismiss() }
-                        .fontWeight(.semibold)
+                        .fontWeight(.bold)
                         .foregroundStyle(palette.accent10)
                 }
             }
@@ -100,11 +118,42 @@ struct RecapCardSheet: View {
             }
             .onChange(of: isStoryAspect) { _, _ in
                 savedToPhotos = false
-                renderCard()
+                withAnimation(LivingMotion.liquid) {
+                    renderCard()
+                }
             }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func aspectPill(title: String, icon: String, isStory: Bool) -> some View {
+        let active = isStoryAspect == isStory
+        return Button {
+            Haptics.selection()
+            withAnimation(LivingMotion.liquid) {
+                isStoryAspect = isStory
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .bold))
+                Text(title)
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(active ? palette.accentForeground : palette.textSecondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 36)
+            .background {
+                if active {
+                    Capsule()
+                        .fill(palette.accent10)
+                        .matchedGeometryEffect(id: "recap_aspect_pill", in: aspectNamespace)
+                        .shadow(color: palette.accent10.opacity(0.32), radius: 8, y: 2)
+                }
+            }
+        }
+        .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.96))
     }
 
     private func renderCard() {
@@ -119,32 +168,48 @@ struct RecapCardSheet: View {
         renderedImage = renderer.image { ctx in
             let cg = ctx.cgContext
 
-            // Deep Emerald Sanctuary nocturnal background
+            // Camera Noir Gold OLED obsidian background
             let colors = [
-                UIColor(red: 0.047, green: 0.176, blue: 0.169, alpha: 1).cgColor,
-                UIColor(red: 0.027, green: 0.106, blue: 0.102, alpha: 1).cgColor,
-                UIColor(red: 0.016, green: 0.063, blue: 0.063, alpha: 1).cgColor
+                UIColor(red: 0.04, green: 0.04, blue: 0.055, alpha: 1).cgColor,
+                UIColor(red: 0.015, green: 0.015, blue: 0.022, alpha: 1).cgColor,
+                UIColor(red: 0.0, green: 0.0, blue: 0.0, alpha: 1).cgColor
             ] as CFArray
             if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.55, 1]) {
                 cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: width, y: height), options: [])
             }
 
+            // Subtle top-right Solar Gold studio radial glow
+            let glowColors = [
+                UIColor(red: 0.980, green: 0.800, blue: 0.082, alpha: 0.20).cgColor,
+                UIColor(red: 0.980, green: 0.800, blue: 0.082, alpha: 0.0).cgColor
+            ] as CFArray
+            if let glow = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: glowColors, locations: [0, 1]) {
+                cg.drawRadialGradient(
+                    glow,
+                    startCenter: CGPoint(x: width * 0.82, y: height * 0.14),
+                    startRadius: 20,
+                    endCenter: CGPoint(x: width * 0.82, y: height * 0.14),
+                    endRadius: width * 0.62,
+                    options: []
+                )
+            }
+
             let padX: CGFloat = 84
             let topY: CGFloat = isStoryAspect ? 210 : 86
 
+            let goldColor = UIColor(red: 0.980, green: 0.800, blue: 0.082, alpha: 1) // #FACC15 Solar Gold
+            let greenColor = UIColor(red: 0.204, green: 0.827, blue: 0.600, alpha: 1) // #34D399 Emerald
+            let whiteColor = UIColor(red: 0.961, green: 0.961, blue: 0.969, alpha: 1)
+            let mutedColor = UIColor(red: 0.620, green: 0.627, blue: 0.667, alpha: 1)
+
             // Brand badge pill
-            let pillRect = CGRect(x: padX, y: topY, width: 390, height: 54)
+            let pillRect = CGRect(x: padX, y: topY, width: 410, height: 54)
             let pillPath = UIBezierPath(roundedRect: pillRect, cornerRadius: 27)
-            UIColor(red: 0.898, green: 0.725, blue: 0.392, alpha: 0.16).setFill()
+            goldColor.withAlphaComponent(0.14).setFill()
             pillPath.fill()
-            UIColor(red: 0.898, green: 0.725, blue: 0.392, alpha: 0.45).setStroke()
+            goldColor.withAlphaComponent(0.45).setStroke()
             pillPath.lineWidth = 2
             pillPath.stroke()
-
-            let goldColor = UIColor(red: 0.898, green: 0.725, blue: 0.392, alpha: 1)
-            let greenColor = UIColor(red: 0.204, green: 0.827, blue: 0.600, alpha: 1)
-            let whiteColor = UIColor(red: 0.949, green: 0.976, blue: 0.969, alpha: 1)
-            let mutedColor = UIColor(red: 0.561, green: 0.706, blue: 0.678, alpha: 1)
 
             ("SHOLATCAM · REKAP IBADAH" as NSString).draw(
                 at: CGPoint(x: padX + 26, y: topY + 13),
@@ -183,7 +248,7 @@ struct RecapCardSheet: View {
                 let cx = padX + CGFloat(idx) * (cardW + gap)
                 let cRect = CGRect(x: cx, y: statsY, width: cardW, height: cardH)
                 let cPath = UIBezierPath(roundedRect: cRect, cornerRadius: 28)
-                UIColor(red: 0.078, green: 0.204, blue: 0.196, alpha: 0.78).setFill()
+                UIColor(red: 0.09, green: 0.09, blue: 0.11, alpha: 0.94).setFill()
                 cPath.fill()
                 UIColor.white.withAlphaComponent(0.14).setStroke()
                 cPath.lineWidth = 2
@@ -219,9 +284,9 @@ struct RecapCardSheet: View {
 
             let pRect = CGRect(x: padX, y: mapY, width: panelW, height: panelH)
             let pPath = UIBezierPath(roundedRect: pRect, cornerRadius: 30)
-            UIColor(red: 0.051, green: 0.145, blue: 0.141, alpha: 0.88).setFill()
+            UIColor(red: 0.07, green: 0.07, blue: 0.09, alpha: 0.94).setFill()
             pPath.fill()
-            goldColor.withAlphaComponent(0.24).setStroke()
+            goldColor.withAlphaComponent(0.28).setStroke()
             pPath.lineWidth = 2
             pPath.stroke()
 
@@ -251,7 +316,7 @@ struct RecapCardSheet: View {
 
                 let dayText = "\(cell.dayNum)" as NSString
                 let font = UIFont.monospacedSystemFont(ofSize: cellSize * 0.34, weight: .bold)
-                let textColor = cell.intensity >= 3 ? UIColor(red: 0.02, green: 0.08, blue: 0.06, alpha: 1) : whiteColor.withAlphaComponent(0.8)
+                let textColor = cell.intensity >= 3 ? UIColor.black : whiteColor.withAlphaComponent(0.84)
                 let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor]
                 let tSize = dayText.size(withAttributes: attrs)
                 dayText.draw(
@@ -260,7 +325,7 @@ struct RecapCardSheet: View {
                 )
             }
 
-            ("sholat.naan.my.id · SholatCam v2.0" as NSString).draw(
+            ("sholat.naan.my.id · SholatCam Noir Gold" as NSString).draw(
                 at: CGPoint(x: padX, y: footerY),
                 withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 23, weight: .semibold), .foregroundColor: mutedColor]
             )
@@ -283,7 +348,9 @@ struct RecapCardSheet: View {
                     let req = PHAssetCreationRequest.forAsset()
                     req.addResource(with: .photo, data: pngData, options: nil)
                 }
-                savedToPhotos = true
+                withAnimation(LivingMotion.bouncy) {
+                    savedToPhotos = true
+                }
                 Haptics.success()
                 onSaved("Kartu rekap HD berhasil disimpan ke Galeri iPhone!")
             } catch {

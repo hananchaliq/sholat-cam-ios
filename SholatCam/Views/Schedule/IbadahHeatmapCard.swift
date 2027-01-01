@@ -16,9 +16,14 @@ struct IbadahHeatmapCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Peta Istiqomah & Streak")
-                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.textPrimary)
+                    HStack(spacing: 6) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(palette.accent10)
+                        Text("Peta Istiqomah & Streak")
+                            .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+                    }
                     Text("Ketuk tanggal mana pun untuk langsung cek atau lengkapi")
                         .font(.system(size: 11.5))
                         .foregroundStyle(palette.textMuted)
@@ -33,19 +38,19 @@ struct IbadahHeatmapCard: View {
                     HStack(spacing: 5) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 11, weight: .bold))
-                        Text("Kartu Rekap")
-                            .font(.system(size: 11.5, weight: .bold))
+                        Text("Rekap")
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     }
-                    .foregroundStyle(palette.accent10)
+                    .foregroundStyle(palette.accentForeground)
                     .padding(.horizontal, 12)
                     .frame(height: 34)
                     .background(
                         Capsule()
-                            .fill(palette.accentSoft)
-                            .overlay(Capsule().strokeBorder(palette.accent10.opacity(0.42), lineWidth: 1))
+                            .fill(palette.accent10)
+                            .shadow(color: palette.accent10.opacity(0.28), radius: 8, y: 2)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.94))
             }
 
             // Unified 3-Metric Obsidian Strip (Hairline Divided)
@@ -59,8 +64,8 @@ struct IbadahHeatmapCard: View {
                 )
                 Rectangle()
                     .fill(palette.separator)
-                    .frame(width: 0.5)
-                    .padding(.vertical, 8)
+                    .frame(width: 0.6)
+                    .padding(.vertical, 9)
                 metricBox(
                     icon: "trophy.fill",
                     iconColor: palette.success,
@@ -70,8 +75,8 @@ struct IbadahHeatmapCard: View {
                 )
                 Rectangle()
                     .fill(palette.separator)
-                    .frame(width: 0.5)
-                    .padding(.vertical, 8)
+                    .frame(width: 0.6)
+                    .padding(.vertical, 9)
                 metricBox(
                     icon: "sparkles",
                     iconColor: palette.accent10,
@@ -81,11 +86,11 @@ struct IbadahHeatmapCard: View {
                 )
             }
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.base60)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(palette.base60.opacity(0.86))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(palette.borderSubtle, lineWidth: 0.9)
                     )
             )
 
@@ -96,80 +101,71 @@ struct IbadahHeatmapCard: View {
                         let isSelected = cell.date == selectedDate
                         Button {
                             Haptics.selection()
-                            onSelectDate(cell.date)
+                            withAnimation(LivingMotion.snap) {
+                                onSelectDate(cell.date)
+                            }
                         } label: {
                             ZStack(alignment: .topTrailing) {
                                 Text("\(cell.dayNum)")
                                     .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
                                     .foregroundStyle(cellTextColor(for: cell.intensity))
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 34)
+                                    .frame(height: 36)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                                             .fill(cellFillColor(for: cell.intensity))
                                             .overlay(
-                                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
                                                     .strokeBorder(
                                                         isSelected ? palette.accent10 : cellBorderColor(for: cell.intensity),
-                                                        lineWidth: isSelected ? 2 : 1
+                                                        lineWidth: isSelected ? 2 : 0.85
                                                     )
+                                            )
+                                            .shadow(
+                                                color: isSelected ? palette.accent10.opacity(0.35) : .clear,
+                                                radius: 6,
+                                                y: 1
                                             )
                                     )
 
                                 if cell.isToday {
                                     Circle()
-                                        .fill(palette.accent10)
-                                        .frame(width: 6, height: 6)
-                                        .offset(x: -3, y: 3)
+                                        .fill(palette.textPrimary)
+                                        .frame(width: 5, height: 5)
+                                        .padding(4)
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(cell.dayNum) \(cell.monthShort): \(cell.wajibDone) dari 5 sholat wajib")
+                        .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.90))
                     }
                 }
 
-                HStack {
-                    Text(
-                        visibleCells.first.map { "\($0.dayNum) \($0.monthShort) – Hari ini" } ?? "6 Nov – Hari ini"
-                    )
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(palette.textMuted)
-
+                HStack(spacing: 6) {
+                    Text("35 hari terakhir")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(palette.textMuted)
                     Spacer()
-
-                    HStack(spacing: 4) {
-                        Text("0/5")
-                        ForEach([0, 1, 3, 4], id: \.self) { lvl in
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(cellFillColor(for: lvl))
-                                .frame(width: 10, height: 10)
-                        }
-                        Text("5/5")
+                    Text("0")
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.textMuted)
+                    ForEach(0..<5, id: \.self) { lvl in
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .fill(cellFillColor(for: lvl))
+                            .frame(width: 11, height: 11)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                    .strokeBorder(cellBorderColor(for: lvl), lineWidth: 0.6)
+                            )
                     }
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(palette.textMuted)
+                    Text("5/5")
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.success)
                 }
             }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.base60)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                    )
-            )
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
+        .noirGlassCard(palette: palette, cornerRadius: 26)
     }
 
     private func metricBox(icon: String, iconColor: Color, title: String, value: String, unit: String) -> some View {
@@ -186,6 +182,7 @@ struct IbadahHeatmapCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
                     .font(.system(size: 19, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
                     .contentTransition(.numericText())
                 Text(unit)

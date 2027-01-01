@@ -3,12 +3,14 @@ import SwiftUI
 struct QiblaCompassSheet: View {
     let palette: ThemePalette
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var headingService = QiblaHeadingService()
     @State private var manualHeading: Double = 0
     @State private var dialAngle: Double = 0
     @State private var pointerAngle: Double = 0
     @State private var wasAligned = false
+    @State private var pulseAligned = false
 
     private var activeHeading: Double {
         headingService.sensorActive ? headingService.headingDegrees : manualHeading
@@ -39,170 +41,207 @@ struct QiblaCompassSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    // GPS & alignment status pill
-                    HStack(spacing: 8) {
-                        Image(systemName: isAligned ? "checkmark.circle.fill" : "location.north.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(isAligned ? palette.success : palette.accent10)
-                        Text(turnHint)
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(isAligned ? palette.success : palette.textPrimary)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(
-                        Capsule()
-                            .fill(isAligned ? palette.successSoft : palette.surface30)
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(isAligned ? palette.success : palette.borderSubtle, lineWidth: 1.2)
-                            )
-                    )
-                    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isAligned)
+            ZStack {
+                NoirAmbientBackdrop(palette: palette, accentPhaseColor: isAligned ? palette.success : palette.accent10)
 
-                    // Live Precision Compass Dial
-                    ZStack {
-                        // Top fixed index indicator
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(isAligned ? palette.success : palette.accent10)
-                            .frame(width: 4, height: 18)
-                            .offset(y: -124)
-
-                        // Outer bezel
-                        Circle()
-                            .fill(isAligned ? palette.successSoft : palette.surface30)
-                            .frame(width: 236, height: 236)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(isAligned ? palette.success : palette.borderStrong, lineWidth: 2.2)
-                            )
-
-                        // Rotating Cardinal Ring
-                        ZStack {
-                            Circle()
-                                .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                                .frame(width: 214, height: 214)
-
-                            ForEach(0..<12, id: \.self) { idx in
-                                RoundedRectangle(cornerRadius: 1)
-                                    .fill(palette.borderStrong)
-                                    .frame(width: 1.5, height: 7)
-                                    .offset(y: -102)
-                                    .rotationEffect(.degrees(Double(idx * 30)))
-                            }
-
-                            Text("U")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(palette.danger)
-                                .offset(y: -88)
-                            Text("S")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(palette.textMuted)
-                                .offset(y: 88)
-                            Text("T")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(palette.textMuted)
-                                .offset(x: 88)
-                            Text("B")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(palette.textMuted)
-                                .offset(x: -88)
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 20) {
+                        // GPS & alignment status pill
+                        HStack(spacing: 8) {
+                            Image(systemName: isAligned ? "checkmark.circle.fill" : "location.north.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(isAligned ? palette.success : palette.accent10)
+                                .symbolEffect(.bounce, value: isAligned)
+                            Text(turnHint)
+                                .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(isAligned ? palette.success : palette.textPrimary)
+                                .monospacedDigit()
                         }
-                        .rotationEffect(.degrees(dialAngle))
-                        .animation(.interpolatingSpring(stiffness: 170, damping: 24), value: dialAngle)
-
-                        // Live Qibla Pointer Needle
-                        VStack(spacing: 0) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(isAligned ? palette.success : palette.accent10)
-                                    .frame(width: 28, height: 28)
-                                Image(systemName: "building.columns.fill")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(isAligned ? palette.successForeground : palette.accentForeground)
-                            }
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(isAligned ? palette.success : palette.accent10)
-                                .frame(width: 3, height: 54)
-                            Spacer(minLength: 82)
-                        }
-                        .frame(height: 184)
-                        .rotationEffect(.degrees(pointerAngle))
-                        .animation(.interpolatingSpring(stiffness: 190, damping: 24), value: pointerAngle)
-
-                        // Center Bearing Hub
-                        VStack(spacing: 1) {
-                            Text("\(Int(qiblaBearing.rounded()))°")
-                                .font(.system(size: 16, weight: .bold, design: .monospaced))
-                                .foregroundStyle(palette.textPrimary)
-                                .contentTransition(.numericText())
-                            Text(QiblaCalculator.cardinalDirection(for: qiblaBearing))
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(palette.accent10)
-                        }
-                        .frame(width: 68, height: 68)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
                         .background(
-                            Circle()
-                                .fill(palette.base60)
-                                .overlay(Circle().strokeBorder(palette.borderStrong, lineWidth: 1.2))
-                        )
-                    }
-                    .frame(height: 260)
-
-                    // Manual dial fallback when running in simulator or compass sensor inactive
-                    if !headingService.sensorActive {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("Simulasi Arah (Sensor Kompas Belum Aktif)")
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(palette.textSecondary)
-                                Spacer()
-                                Text("\(Int(manualHeading.rounded()))°")
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(palette.accent10)
-                            }
-                            Slider(value: $manualHeading, in: 0...359, step: 1)
-                                .tint(palette.accent10)
-                        }
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(palette.surface30)
+                            Capsule()
+                                .fill(isAligned ? palette.successSoft : palette.surface30.opacity(0.92))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                    Capsule()
+                                        .strokeBorder(
+                                            isAligned ? palette.success : palette.accent10.opacity(0.38),
+                                            lineWidth: 1.2
+                                        )
                                 )
                         )
-                    }
+                        .shadow(color: (isAligned ? palette.success : palette.accent10).opacity(0.24), radius: 12, y: 4)
+                        .animation(LivingMotion.liquid, value: isAligned)
 
-                    // Telemetry Cards
-                    HStack(spacing: 10) {
-                        telemetryBox(
-                            title: "Arah Kiblat",
-                            value: String(format: "%.1f° %@", qiblaBearing, QiblaCalculator.cardinalDirection(for: qiblaBearing))
-                        )
-                        telemetryBox(
-                            title: "Jarak Ka'bah",
-                            value: "\(distanceKm.formatted()) km"
-                        )
-                    }
+                        // Live Precision Compass Dial
+                        ZStack {
+                            // Expanding alignment aura
+                            if isAligned && !reduceMotion {
+                                Circle()
+                                    .strokeBorder(palette.success.opacity(pulseAligned ? 0.08 : 0.48), lineWidth: 2)
+                                    .frame(width: pulseAligned ? 286 : 244, height: pulseAligned ? 286 : 244)
+                                    .animation(.easeOut(duration: 1.5).repeatForever(autoreverses: false), value: pulseAligned)
+                            }
 
-                    Text(
-                        headingService.hasGPSFix
-                            ? "GPS iPhone terkunci · Akurasi magnetik real-time aktif."
-                            : "Menggunakan estimasi Ende NTT · Ketuk ikon GPS kanan atas untuk presisi lokasi saat ini."
-                    )
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.center)
+                            // Top fixed index indicator
+                            RoundedRectangle(cornerRadius: 2.5)
+                                .fill(isAligned ? palette.success : palette.accent10)
+                                .frame(width: 4.5, height: 20)
+                                .shadow(color: (isAligned ? palette.success : palette.accent10).opacity(0.65), radius: 6)
+                                .offset(y: -130)
+
+                            // Outer obsidian glass bezel
+                            Circle()
+                                .fill(
+                                    RadialGradient(
+                                        colors: [
+                                            palette.elevated,
+                                            palette.surface30,
+                                            palette.base60
+                                        ],
+                                        center: .center,
+                                        startRadius: 10,
+                                        endRadius: 126
+                                    )
+                                )
+                                .frame(width: 244, height: 244)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: isAligned
+                                                    ? [palette.success, palette.success.opacity(0.45)]
+                                                    : [palette.accent10.opacity(0.65), Color.white.opacity(0.14), palette.accent10.opacity(0.25)],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            lineWidth: 2.2
+                                        )
+                                )
+                                .shadow(color: Color.black.opacity(0.48), radius: 22, y: 10)
+
+                            // Rotating Cardinal & Degree Ring
+                            ZStack {
+                                Circle()
+                                    .strokeBorder(palette.borderSubtle, lineWidth: 1)
+                                    .frame(width: 218, height: 218)
+
+                                ForEach(0..<36, id: \.self) { idx in
+                                    let isMajor = idx % 3 == 0
+                                    RoundedRectangle(cornerRadius: 1)
+                                        .fill(isMajor ? palette.textSecondary.opacity(0.8) : palette.borderSubtle)
+                                        .frame(width: isMajor ? 1.8 : 1, height: isMajor ? 8 : 4.5)
+                                        .offset(y: -103)
+                                        .rotationEffect(.degrees(Double(idx * 10)))
+                                }
+
+                                Text("U")
+                                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(palette.danger)
+                                    .offset(y: -86)
+                                Text("S")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(palette.textMuted)
+                                    .offset(y: 86)
+                                Text("T")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(palette.textMuted)
+                                    .offset(x: 86)
+                                Text("B")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(palette.textMuted)
+                                    .offset(x: -86)
+                            }
+                            .rotationEffect(.degrees(dialAngle))
+                            .animation(.interpolatingSpring(stiffness: 170, damping: 24), value: dialAngle)
+
+                            // Live Qibla Pointer Needle
+                            VStack(spacing: 0) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(isAligned ? palette.success : palette.accent10)
+                                        .frame(width: 30, height: 30)
+                                        .shadow(color: (isAligned ? palette.success : palette.accent10).opacity(0.55), radius: 8)
+                                    Image(systemName: "building.columns.fill")
+                                        .font(.system(size: 12.5, weight: .bold))
+                                        .foregroundStyle(isAligned ? palette.successForeground : palette.accentForeground)
+                                }
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(isAligned ? palette.success : palette.accent10)
+                                    .frame(width: 3, height: 54)
+                                Spacer(minLength: 82)
+                            }
+                            .frame(height: 188)
+                            .rotationEffect(.degrees(pointerAngle))
+                            .animation(.interpolatingSpring(stiffness: 190, damping: 24), value: pointerAngle)
+
+                            // Center Bearing Hub
+                            VStack(spacing: 1) {
+                                Text("\(Int(qiblaBearing.rounded()))°")
+                                    .font(.system(size: 17, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(palette.textPrimary)
+                                    .contentTransition(.numericText())
+                                Text(QiblaCalculator.cardinalDirection(for: qiblaBearing))
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(palette.accent10)
+                            }
+                            .frame(width: 72, height: 72)
+                            .background(
+                                Circle()
+                                    .fill(palette.base60)
+                                    .overlay(Circle().strokeBorder(palette.borderStrong, lineWidth: 1.2))
+                            )
+                        }
+                        .frame(height: 280)
+
+                        // Manual dial fallback when running in simulator or compass sensor inactive
+                        if !headingService.sensorActive {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text("Simulasi Arah (Sensor Kompas Belum Aktif)")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(palette.textSecondary)
+                                    Spacer()
+                                    Text("\(Int(manualHeading.rounded()))°")
+                                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(palette.accent10)
+                                }
+                                Slider(value: $manualHeading, in: 0...359, step: 1)
+                                    .tint(palette.accent10)
+                            }
+                            .padding(14)
+                            .noirGlassCard(palette: palette, cornerRadius: 18)
+                        }
+
+                        // Telemetry Cards
+                        HStack(spacing: 10) {
+                            telemetryBox(
+                                title: "Arah Kiblat",
+                                value: String(format: "%.1f° %@", qiblaBearing, QiblaCalculator.cardinalDirection(for: qiblaBearing))
+                            )
+                            telemetryBox(
+                                title: "Jarak Ka'bah",
+                                value: "\(distanceKm.formatted()) km"
+                            )
+                        }
+
+                        Text(
+                            headingService.hasGPSFix
+                                ? "GPS iPhone terkunci · Akurasi magnetik real-time aktif."
+                                : "Menggunakan estimasi Ende NTT · Ketuk ikon GPS kiri atas untuk presisi lokasi saat ini."
+                        )
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textMuted)
+                        .multilineTextAlignment(.center)
+                    }
+                    .padding(20)
                 }
-                .padding(20)
             }
-            .background(palette.base60.ignoresSafeArea())
             .navigationTitle("Kompas Kiblat Live")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -216,7 +255,7 @@ struct QiblaCompassSheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Tutup") { dismiss() }
-                        .fontWeight(.semibold)
+                        .fontWeight(.bold)
                         .foregroundStyle(palette.accent10)
                 }
             }
@@ -245,6 +284,7 @@ struct QiblaCompassSheet: View {
                     Haptics.success()
                 }
                 wasAligned = aligned
+                pulseAligned = aligned
             }
         }
         .presentationDetents([.large])
@@ -252,23 +292,17 @@ struct QiblaCompassSheet: View {
     }
 
     private func telemetryBox(title: String, value: String) -> some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
             Text(title.uppercased())
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(palette.textMuted)
             Text(value)
-                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .font(.system(size: 14.5, weight: .bold, design: .monospaced))
+                .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(palette.surface30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(palette.borderSubtle, lineWidth: 1)
-                )
-        )
+        .padding(.vertical, 13)
+        .noirGlassCard(palette: palette, cornerRadius: 18)
     }
 }

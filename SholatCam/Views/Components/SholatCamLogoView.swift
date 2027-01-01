@@ -9,11 +9,19 @@ struct SholatCamLogoView: View {
             .resizable()
             .scaledToFill()
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: max(0.75, size * 0.02))
+                RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [palette.accent10.opacity(0.55), Color.white.opacity(0.16)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: max(0.9, size * 0.025)
+                    )
             )
-            .shadow(color: .black.opacity(0.4), radius: size * 0.16, y: size * 0.06)
+            .shadow(color: palette.accent10.opacity(0.18), radius: size * 0.22, y: size * 0.05)
+            .shadow(color: .black.opacity(0.45), radius: size * 0.16, y: size * 0.06)
     }
 }

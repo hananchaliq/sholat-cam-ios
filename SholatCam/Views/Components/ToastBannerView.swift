@@ -9,7 +9,7 @@ struct ToastBannerView: View {
         switch item.kind {
         case .success: return "checkmark.circle.fill"
         case .error: return "exclamationmark.triangle.fill"
-        case .info: return "info.circle.fill"
+        case .info: return "sparkles"
         }
     }
 
@@ -23,37 +23,59 @@ struct ToastBannerView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: iconName)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(iconColor)
+            ZStack {
+                Circle()
+                    .fill(iconColor.opacity(0.18))
+                    .frame(width: 30, height: 30)
+                Image(systemName: iconName)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(iconColor)
+            }
 
             Text(item.message)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
 
+            Spacer(minLength: 4)
+
             Button {
+                Haptics.light()
                 onDismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(palette.textMuted)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 26, height: 26)
                     .background(Circle().fill(palette.fill))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileSpringButtonStyle(pressedScale: 0.88))
             .accessibilityLabel("Tutup notifikasi")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
         .background(
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .overlay(Capsule().fill(palette.surface30.opacity(palette.isDark ? 0.65 : 0.85)))
-                .overlay(Capsule().strokeBorder(iconColor.opacity(0.35), lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.25), radius: 14, y: 6)
+            ZStack {
+                NoirGlassBackdropView(isDark: palette.isDark, style: palette.isDark ? .systemThinMaterialDark : .systemThinMaterialLight)
+                Capsule()
+                    .fill(palette.surface30.opacity(palette.isDark ? 0.80 : 0.90))
+            }
+            .clipShape(Capsule())
         )
+        .overlay(
+            Capsule()
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [iconColor.opacity(0.55), Color.white.opacity(0.12)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
+                )
+        )
+        .shadow(color: Color.black.opacity(0.45), radius: 18, y: 8)
         .padding(.horizontal, 16)
     }
 }
