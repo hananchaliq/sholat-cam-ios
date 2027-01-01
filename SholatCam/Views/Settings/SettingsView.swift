@@ -13,7 +13,6 @@ struct SettingsView: View {
     private var palette: ThemePalette { appState.palette }
 
     var body: some View {
-        @Bindable var bindable = appState
         let biometric = KeychainSecurityService.shared.availableBiometricKind()
 
         NavigationStack {
@@ -35,11 +34,11 @@ struct SettingsView: View {
                             .staggeredEntrance(index: 2)
 
                         // 3. Google Docs Integration
-                        googleDocsSection(bindable: bindable)
+                        googleDocsSection
                             .staggeredEntrance(index: 3)
 
                         // 4. Student Profile & Watermark Note
-                        profileSection(bindable: bindable)
+                        profileSection
                             .staggeredEntrance(index: 4)
                     }
                     .padding(.horizontal, 16)
@@ -285,8 +284,9 @@ struct SettingsView: View {
 
     // MARK: - 3. Google Docs
 
-    private func googleDocsSection(bindable: Bindable<AppState>) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var googleDocsSection: some View {
+        @Bindable var bindable = appState
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 sectionHeader(title: "Integrasi Google Docs", icon: "doc.text.fill")
                 Spacer()
@@ -316,7 +316,7 @@ struct SettingsView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
 
-                    TextField("https://docs.google.com/document/d/...", text: bindable.googleDocsID)
+                    TextField("https://docs.google.com/document/d/...", text: $bindable.googleDocsID)
                         .font(.system(size: 12.5, design: .monospaced))
                         .foregroundStyle(palette.textPrimary)
                         .autocorrectionDisabled()
@@ -393,12 +393,13 @@ struct SettingsView: View {
 
     // MARK: - 4. Student Profile & Watermark
 
-    private func profileSection(bindable: Bindable<AppState>) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var profileSection: some View {
+        @Bindable var bindable = appState
+        return VStack(alignment: .leading, spacing: 10) {
             sectionHeader(title: "Profil & Watermark Kamera", icon: "person.fill")
 
             VStack(spacing: 12) {
-                TextField("Nama Lengkap Siswa", text: bindable.profile.namaSiswa)
+                TextField("Nama Lengkap Siswa", text: $bindable.profile.namaSiswa)
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                     .padding(.horizontal, 12)
@@ -477,7 +478,7 @@ struct SettingsView: View {
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
 
-                    TextField("Captured by GPS Map Camera", text: bindable.profile.customNote)
+                    TextField("Captured by GPS Map Camera", text: $bindable.profile.customNote)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                         .padding(.horizontal, 12)

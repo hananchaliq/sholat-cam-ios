@@ -322,11 +322,11 @@ struct SecurityLockView: View {
     private func runBiometricAuth() async {
         guard !isEvaluatingBiometrics else { return }
         isEvaluatingBiometrics = true
-        let result = await KeychainSecurityService.shared.authenticateBiometrics()
+        let result = await KeychainSecurityService.shared.evaluateBiometrics()
         isEvaluatingBiometrics = false
 
         switch result {
-        case .authenticated:
+        case .success:
             Haptics.success()
             onUnlock()
         case .fallbackToPin(let reason):

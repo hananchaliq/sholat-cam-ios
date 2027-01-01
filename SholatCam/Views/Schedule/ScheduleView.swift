@@ -314,7 +314,7 @@ struct ScheduleView: View {
                 }
 
                 // Live Celestial Arc
-                CelestialArcView(snapshot: arcSnapshot, palette: palette)
+                CelestialArcView(snapshot: arcSnapshot)
 
                 // Direct Primary CTA: Open Camera Studio
                 Button {
