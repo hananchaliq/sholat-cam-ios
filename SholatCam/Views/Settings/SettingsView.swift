@@ -184,7 +184,7 @@ struct SettingsView: View {
 
     // MARK: - 2. Security
 
-    private func securitySection(biometric: KeychainSecurityService.BiometricKind) -> some View {
+    private func securitySection(biometric: BiometricKind) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionHeader(title: "Keamanan (Face ID & PIN)", icon: "lock.shield.fill")
 
