@@ -502,7 +502,7 @@ struct CameraView: View {
             } label: {
                 VStack(spacing: 5) {
                     ZStack {
-                        if let photo = appState.activePhoto, let img = UIImage(data: photo.jpegData) {
+                        if let photo = appState.activePhoto, let img = ImageDecodeCache.image(for: photo.id, data: photo.jpegData) {
                             Image(uiImage: img)
                                 .resizable()
                                 .scaledToFill()

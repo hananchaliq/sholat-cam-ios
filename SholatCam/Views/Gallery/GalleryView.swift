@@ -390,7 +390,7 @@ struct GalleryView: View {
                 lightboxPhoto = (item.photo.jpegData, "\(item.jenisIbadah.docsTabName) · \(item.tanggal) \(item.waktu)")
             } label: {
                 ZStack(alignment: .bottomTrailing) {
-                    if let uiImage = UIImage(data: item.photo.jpegData) {
+                    if let uiImage = ImageDecodeCache.image(for: item.photo.id, data: item.photo.jpegData) {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFill()

@@ -182,14 +182,24 @@ struct ScheduleView: View {
     // MARK: - 1. Solar Noir Studio Cockpit Hero
 
     private func solarCockpitHero(proxy: ScrollViewProxy) -> some View {
-        TimelineView(.periodic(from: .now, by: 1.0)) { context in
-            let now = context.date
-            let nextInfo = appState.selectedDate == todayYMD ? computeNextPrayer(now: now) : nil
-            let arcSnapshot = CelestialArcSnapshot.compute(now: now, times: appState.dailyTimes)
-            let totalWajib = max(1, wajibItems.count)
-            let progress = Double(wajibDoneCount) / Double(totalWajib)
+        Group {
+            if appState.activeTab == .schedule {
+                TimelineView(.periodic(from: .now, by: 1.0)) { context in
+                    solarCockpitContent(now: context.date, proxy: proxy)
+                }
+            } else {
+                solarCockpitContent(now: Date(), proxy: proxy)
+            }
+        }
+    }
 
-            VStack(spacing: 16) {
+    private func solarCockpitContent(now: Date, proxy: ScrollViewProxy) -> some View {
+        let nextInfo = appState.selectedDate == todayYMD ? computeNextPrayer(now: now) : nil
+        let arcSnapshot = CelestialArcSnapshot.compute(now: now, times: appState.dailyTimes)
+        let totalWajib = max(1, wajibItems.count)
+        let progress = Double(wajibDoneCount) / Double(totalWajib)
+
+        return VStack(spacing: 16) {
                 // Top Live Telemetry Strip
                 HStack(spacing: 8) {
                     HStack(spacing: 6) {

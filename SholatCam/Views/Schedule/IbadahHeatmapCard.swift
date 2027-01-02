@@ -8,9 +8,10 @@ struct IbadahHeatmapCard: View {
     let onOpenRecapCard: () -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+    @State private var cachedSummary: IbadahAnalyticsSummary?
 
     var body: some View {
-        let summary = IbadahAnalytics.compute(history: history)
+        let summary = cachedSummary ?? IbadahAnalytics.compute(history: history)
         let visibleCells = Array(summary.cells.suffix(35))
 
         VStack(alignment: .leading, spacing: 14) {

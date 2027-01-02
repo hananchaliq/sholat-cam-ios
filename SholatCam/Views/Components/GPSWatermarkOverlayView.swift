@@ -27,15 +27,15 @@ struct GPSWatermarkOverlayView: View {
     }
 
     var body: some View {
-        let pad = 10.0 * scale
+        let pad = round(containerWidth * 0.024)
         let contentW = max(120, containerWidth - pad * 2)
-        let mapW = contentW * 0.24
-        let mapH = mapW * 1.25
+        let mapW = round(contentW * 0.245)
+        let mapH = round(contentW * 0.305)
         let cardColor = Color(red: 28.0 / 255.0, green: 22.0 / 255.0, blue: 18.0 / 255.0, opacity: 0.78)
         let tile = location.map { LocationService.latLngToTile(latitude: $0.latitude, longitude: $0.longitude) }
 
-        HStack(alignment: .bottom, spacing: 7.0 * scale) {
-            // Satellite Mini-Map (4:5 aspect ratio, no white border, teardrop pin tip at exact center)
+        HStack(alignment: .bottom, spacing: round(pad * 0.6)) {
+            // Satellite Mini-Map (matches Web watermarkRenderer.ts 1:1)
             ZStack {
                 if let mapImage {
                     Image(uiImage: mapImage)
@@ -54,20 +54,20 @@ struct GPSWatermarkOverlayView: View {
                 }
 
                 TeardropPinShape()
-                    .fill(Color(red: 230.0 / 255.0, green: 40.0 / 255.0, blue: 37.0 / 255.0))
+                    .fill(Color(red: 239.0 / 255.0, green: 68.0 / 255.0, blue: 68.0 / 255.0))
                     .overlay(TeardropPinShape().stroke(Color.white, lineWidth: max(1.0, 1.5 * scale)))
                     .overlay(
                         Circle()
-                            .fill(Color.white)
-                            .frame(width: 6.0 * scale, height: 6.0 * scale)
+                            .fill(Color(red: 127.0 / 255.0, green: 29.0 / 255.0, blue: 29.0 / 255.0))
+                            .frame(width: 5.5 * scale, height: 5.5 * scale)
                             .offset(y: -4.0 * scale)
                     )
-                    .frame(width: 18.0 * scale, height: 24.0 * scale)
-                    .offset(y: -12.0 * scale)
+                    .frame(width: 17.0 * scale, height: 23.0 * scale)
+                    .offset(y: -11.5 * scale)
                     .shadow(color: .black.opacity(0.45), radius: 2.0 * scale, y: 1.0 * scale)
             }
             .frame(width: mapW, height: mapH)
-            .clipShape(RoundedRectangle(cornerRadius: 9.5 * scale, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: round(pad * 0.72), style: .continuous))
 
             // Unified Folder-Tab Right Card
             VStack(alignment: .trailing, spacing: 0) {

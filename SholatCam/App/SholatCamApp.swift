@@ -158,29 +158,30 @@ private struct RootContainerView: View {
                 NoirAmbientBackdrop(palette: palette)
             }
 
-            // Active Screen Stack (Schedule, Gallery, Submission stay mounted to preserve live state)
+            // Active Screen Stack (zero scaleEffect on full ScrollViews for silky 120Hz tab switching)
             ZStack {
                 ScheduleView()
                     .opacity(appState.activeTab == .schedule ? 1 : 0)
-                    .scaleEffect(appState.activeTab == .schedule ? 1 : 0.985)
                     .allowsHitTesting(appState.activeTab == .schedule)
+                    .zIndex(appState.activeTab == .schedule ? 1 : 0)
 
                 if appState.activeTab == .camera {
                     CameraView()
                         .transition(.opacity)
+                        .zIndex(2)
                 }
 
                 GalleryView()
                     .opacity(appState.activeTab == .gallery ? 1 : 0)
-                    .scaleEffect(appState.activeTab == .gallery ? 1 : 0.985)
                     .allowsHitTesting(appState.activeTab == .gallery)
+                    .zIndex(appState.activeTab == .gallery ? 1 : 0)
 
                 SubmissionView()
                     .opacity(appState.activeTab == .submit ? 1 : 0)
-                    .scaleEffect(appState.activeTab == .submit ? 1 : 0.985)
                     .allowsHitTesting(appState.activeTab == .submit)
+                    .zIndex(appState.activeTab == .submit ? 1 : 0)
             }
-            .animation(LivingMotion.snap, value: appState.activeTab)
+            .animation(.easeOut(duration: 0.16), value: appState.activeTab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !isCameraTab {

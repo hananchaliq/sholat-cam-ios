@@ -149,7 +149,7 @@ struct SubmissionView: View {
                 showLightbox = true
             } label: {
                 ZStack(alignment: .topLeading) {
-                    if let uiImage = UIImage(data: photo.jpegData) {
+                    if let uiImage = ImageDecodeCache.image(for: photo.id, data: photo.jpegData) {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFill()

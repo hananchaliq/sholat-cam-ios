@@ -100,22 +100,36 @@ enum PrayerDetector {
         calendar.component(.day, from: parseYMD(ymd, calendar: calendar))
     }
 
+    private static let formatterLock = NSLock()
+
+    private static let readableDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "EEEE, d MMMM yyyy"
+        return f
+    }()
+
+    private static let monthYearFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "MMMM yyyy"
+        return f
+    }()
+
     static func formatReadableIndonesianDate(_ ymd: String, calendar: Calendar = .current) -> String {
         let dt = parseYMD(ymd, calendar: calendar)
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "id_ID")
-        formatter.dateFormat = "EEEE, d MMMM yyyy"
-        return formatter.string(from: dt)
+        formatterLock.lock()
+        defer { formatterLock.unlock() }
+        readableDateFormatter.calendar = calendar
+        return readableDateFormatter.string(from: dt)
     }
 
     static func formatMonthYear(_ ymd: String, calendar: Calendar = .current) -> String {
         let dt = parseYMD(ymd, calendar: calendar)
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "id_ID")
-        formatter.dateFormat = "MMMM yyyy"
-        return formatter.string(from: dt)
+        formatterLock.lock()
+        defer { formatterLock.unlock() }
+        monthYearFormatter.calendar = calendar
+        return monthYearFormatter.string(from: dt)
     }
 
     static func formatGMTOffset(for date: Date, timeZone: TimeZone = .current) -> String {

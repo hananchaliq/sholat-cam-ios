@@ -109,6 +109,13 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             )
         }
 
+        // 1. Try OpenStreetMap Nominatim first for 100% identical Indonesian address format to Web
+        if let nominatimInfo = await reverseGeocodeNominatim(latitude: latitude, longitude: longitude, accuracy: accuracy) {
+            geocodeCache[cacheKey] = nominatimInfo
+            return nominatimInfo
+        }
+
+        // 2. Fast fallback to Apple CLGeocoder when Nominatim is unavailable or rate-limited
         let clLoc = CLLocation(latitude: latitude, longitude: longitude)
         // Per-call CLGeocoder avoids concurrent cancelation errors during batch imports
         let geocoder = CLGeocoder()
@@ -155,9 +162,107 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             latitude: latitude,
             longitude: longitude,
             accuracy: accuracy,
-            regionTitle: "Lokasi Perangkat, Indonesia",
+            regionTitle: "Lokasi Terdeteksi, Indonesia",
             fullAddress: String(format: "Lat %.6f, Long %.6f", latitude, longitude)
         )
+    }
+
+    private struct NominatimResponse: Decodable {
+        struct Address: Decodable {
+            let road: String?
+            let pedestrian: String?
+            let residential: String?
+            let village: String?
+            let suburb: String?
+            let neighbourhood: String?
+            let city_district: String?
+            let district: String?
+            let city: String?
+            let county: String?
+            let regency: String?
+            let municipality: String?
+            let town: String?
+            let state: String?
+            let region: String?
+            let postcode: String?
+            let country: String?
+        }
+        let display_name: String?
+        let address: Address?
+    }
+
+    private func reverseGeocodeNominatim(
+        latitude: Double,
+        longitude: Double,
+        accuracy: Double?
+    ) async -> LocationInfo? {
+        var components = URLComponents(string: "https://nominatim.openstreetmap.org/reverse")
+        components?.queryItems = [
+            URLQueryItem(name: "format", value: "jsonv2"),
+            URLQueryItem(name: "lat", value: String(latitude)),
+            URLQueryItem(name: "lon", value: String(longitude)),
+            URLQueryItem(name: "zoom", value: "18"),
+            URLQueryItem(name: "addressdetails", value: "1"),
+            URLQueryItem(name: "accept-language", value: "id")
+        ]
+        guard let url = components?.url else { return nil }
+
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 3.5
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("SholatCam-iOS/1.0 (https://sholat-cam.vercel.app)", forHTTPHeaderField: "User-Agent")
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                return nil
+            }
+            let decoded = try JSONDecoder().decode(NominatimResponse.self, from: data)
+            let addr = decoded.address
+
+            let cityOrRegency = addr?.city
+                ?? addr?.county
+                ?? addr?.regency
+                ?? addr?.municipality
+                ?? addr?.town
+                ?? addr?.village
+                ?? "Indonesia"
+            let state = addr?.state ?? addr?.region ?? ""
+            let country = addr?.country ?? "Indonesia"
+
+            let regionTitle = [cityOrRegency, state, country]
+                .filter { !$0.isEmpty }
+                .joined(separator: ", ")
+
+            let streetParts: [String] = [
+                addr?.road ?? addr?.pedestrian ?? addr?.residential,
+                addr?.village ?? addr?.suburb ?? addr?.neighbourhood,
+                addr?.city_district ?? addr?.district,
+                cityOrRegency,
+                state.isEmpty ? nil : state,
+                addr?.postcode,
+                country
+            ].compactMap { $0 }.filter { !$0.isEmpty }
+
+            let fullAddress: String
+            if !streetParts.isEmpty {
+                fullAddress = streetParts.joined(separator: ", ")
+            } else if let display = decoded.display_name, !display.isEmpty {
+                fullAddress = display
+            } else {
+                fullAddress = String(format: "Lat %.6f, Long %.6f", latitude, longitude)
+            }
+
+            return LocationInfo(
+                latitude: latitude,
+                longitude: longitude,
+                accuracy: accuracy,
+                regionTitle: regionTitle,
+                fullAddress: fullAddress
+            )
+        } catch {
+            return nil
+        }
     }
 
     nonisolated static func latLngToTile(latitude: Double, longitude: Double, zoom: Int = 16) -> SatelliteTileCoords {
