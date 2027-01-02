@@ -9,26 +9,45 @@ struct NoirGlassBackdropView: UIViewRepresentable {
     let isDark: Bool
     var style: UIBlurEffect.Style? = nil
 
+    final class Coordinator {
+        var lastStyle: UIBlurEffect.Style?
+        var lastUIStyle: UIUserInterfaceStyle?
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     private var resolvedStyle: UIBlurEffect.Style {
         if let style { return style }
         return isDark ? .systemThinMaterialDark : .systemThinMaterialLight
     }
 
     func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: resolvedStyle))
+        let targetStyle = resolvedStyle
+        let targetUIStyle: UIUserInterfaceStyle = isDark ? .dark : .light
+        let view = UIVisualEffectView(effect: UIBlurEffect(style: targetStyle))
         view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
         view.clipsToBounds = true
-        view.overrideUserInterfaceStyle = isDark ? .dark : .light
+        view.overrideUserInterfaceStyle = targetUIStyle
+        context.coordinator.lastStyle = targetStyle
+        context.coordinator.lastUIStyle = targetUIStyle
         return view
     }
 
     func updateUIView(_ uiView: UIVisualEffectView, context: Context) {
+        let targetStyle = resolvedStyle
         let targetUIStyle: UIUserInterfaceStyle = isDark ? .dark : .light
-        if uiView.overrideUserInterfaceStyle != targetUIStyle {
+        if context.coordinator.lastUIStyle != targetUIStyle {
             uiView.overrideUserInterfaceStyle = targetUIStyle
+            context.coordinator.lastUIStyle = targetUIStyle
         }
-        uiView.effect = UIBlurEffect(style: resolvedStyle)
+        // Only rebuild UIBlurEffect when style actually changes — prevents CABackdropLayer teardown every frame
+        if context.coordinator.lastStyle != targetStyle {
+            uiView.effect = UIBlurEffect(style: targetStyle)
+            context.coordinator.lastStyle = targetStyle
+        }
     }
 }
 
@@ -124,7 +143,7 @@ struct NoirGlassCardModifier: ViewModifier {
                         lineWidth: 0.9
                     )
             )
-            .shadow(color: Color.black.opacity(palette.isDark ? 0.36 : 0.08), radius: 16, y: 8)
+            .shadow(color: Color.black.opacity(palette.isDark ? 0.22 : 0.06), radius: 8, y: 4)
     }
 }
 
@@ -167,15 +186,14 @@ struct StaggeredEntranceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(reduceMotion || appeared ? 1 : 0)
-            .offset(y: reduceMotion || appeared ? 0 : 14)
-            .scaleEffect(reduceMotion || appeared ? 1 : 0.985)
+            .offset(y: reduceMotion || appeared ? 0 : 10)
             .onAppear {
                 guard !appeared else { return }
                 if reduceMotion {
                     appeared = true
                 } else {
-                    let delay = Double(min(index, 7)) * 0.045
-                    withAnimation(LivingMotion.reveal.delay(delay)) {
+                    let delay = Double(min(index, 5)) * 0.032
+                    withAnimation(LivingMotion.snap.delay(delay)) {
                         appeared = true
                     }
                 }
@@ -183,8 +201,8 @@ struct StaggeredEntranceModifier: ViewModifier {
             .onChange(of: trigger) { _, active in
                 guard active, !reduceMotion else { return }
                 appeared = false
-                let delay = Double(min(index, 7)) * 0.04
-                withAnimation(LivingMotion.reveal.delay(delay)) {
+                let delay = Double(min(index, 5)) * 0.032
+                withAnimation(LivingMotion.snap.delay(delay)) {
                     appeared = true
                 }
             }
@@ -197,48 +215,37 @@ struct NoirAmbientBackdrop: View {
     let palette: ThemePalette
     var accentPhaseColor: Color? = nil
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathe = false
-
     var body: some View {
         ZStack {
-            palette.base60.ignoresSafeArea()
+            palette.base60
 
             if palette.isDark {
-                // Subtle top-right solar gold studio catchlight
+                // Pre-composited static studio aura (zero per-frame GPU redraw behind blur views)
                 RadialGradient(
                     colors: [
-                        (accentPhaseColor ?? palette.accent10).opacity(breathe ? 0.14 : 0.08),
-                        palette.accent10.opacity(0.03),
+                        (accentPhaseColor ?? palette.accent10).opacity(0.11),
+                        palette.accent10.opacity(0.025),
                         Color.clear
                     ],
-                    center: UnitPoint(x: breathe ? 0.85 : 0.72, y: breathe ? 0.06 : 0.12),
+                    center: UnitPoint(x: 0.78, y: 0.08),
                     startRadius: 12,
                     endRadius: 340
                 )
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
 
-                // Subtle lower-left emerald/carbon counter-glow
                 RadialGradient(
                     colors: [
-                        palette.success.opacity(breathe ? 0.07 : 0.035),
+                        palette.success.opacity(0.055),
                         Color.clear
                     ],
                     center: UnitPoint(x: 0.12, y: 0.86),
                     startRadius: 10,
                     endRadius: 280
                 )
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
             }
         }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 5.5).repeatForever(autoreverses: true)) {
-                breathe = true
-            }
-        }
+        .drawingGroup(opaque: true)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 

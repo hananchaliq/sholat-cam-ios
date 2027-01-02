@@ -167,6 +167,14 @@ struct IbadahHeatmapCard: View {
         }
         .padding(16)
         .noirGlassCard(palette: palette, cornerRadius: 26)
+        .onAppear {
+            if cachedSummary == nil {
+                cachedSummary = IbadahAnalytics.compute(history: history)
+            }
+        }
+        .onChange(of: history) { _, newHistory in
+            cachedSummary = IbadahAnalytics.compute(history: newHistory)
+        }
     }
 
     private func metricBox(icon: String, iconColor: Color, title: String, value: String, unit: String) -> some View {

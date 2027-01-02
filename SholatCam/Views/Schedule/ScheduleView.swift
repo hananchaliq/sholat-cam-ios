@@ -355,7 +355,6 @@ struct ScheduleView: View {
             }
             .padding(18)
             .noirGlassCard(palette: palette, cornerRadius: 28, tintAccent: true)
-        }
     }
 
     // MARK: - 2. Interactive Bento Action Strip (Kiblat · Adzan · Docs · Rekap)
